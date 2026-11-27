@@ -1,0 +1,13 @@
+[Unit]
+Description=SV1 temperature-based fan curve
+After=panafanpwrd-ppd.service
+Wants=panafanpwrd-ppd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/sv1-fan-curve
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

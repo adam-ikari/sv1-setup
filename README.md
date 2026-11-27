@@ -50,11 +50,15 @@ sudo systemctl reboot
 一次性用内置麦克风测量各档转速的噪音，给出建议上限（不会持续监听）：
 
 ```bash
-sv1-fan-calibrate            # 安静环境下运行
-LIMIT_DB=-38 sv1-fan-calibrate
+sv1-fan-calibrate            # 直接显示内置测量结果
+sv1-fan-calibrate --measure  # 在本机重新测量（安静环境）
 ```
 
-实测参考：40%/60% ≈ -43.7 dB，80% ≈ -39.3 dB，100% ≈ -33.8 dB。平衡模式默认 `eco` 功耗 + `cool` 风扇曲线（避免上游 `quiet` 曲线过热）。
+内置结果：40%/60% ≈ -43.7 dB，80% ≈ -39.3 dB，100% ≈ -33.8 dB；按 -35 dB 阈值建议上限 80–90%。平衡模式默认 `eco` 功耗 + `cool` 风扇曲线（避免上游 `quiet` 曲线过热）。
+
+## 温度→转速曲线
+
+`sv1-fan-curve.service` 每 5 秒读取 coretemp 温度，按 `/etc/sv1-fan-curve.conf` 的点位调用 `panafanpwr fan-speed`，并带 2°C 回差防止来回跳变；上限 90%（内置测量噪音阈值内）。停用：`sudo systemctl disable --now sv1-fan-curve.service`。
 
 ## 常用命令
 

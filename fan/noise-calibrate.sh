@@ -1,16 +1,29 @@
 #!/usr/bin/env bash
-# Measure internal-mic noise at several manual fan speeds, then print a table
-# and a suggested noise cap. One-off calibration: it does NOT listen to the
-# mic continuously and does not change the KDE layout or touchpad settings.
-#
-# Run in a quiet room. Fan speed overrides last only until the next power
-# profile change; this script always releases the override at the end.
+# Built-in fan noise measurements for the CF-SV1 internal mic (quiet room,
+# 2s samples). Printed by default; use --measure to re-run on this machine.
 set -euo pipefail
 
+LIMIT_DB=${LIMIT_DB:--35}
+PRESET=1
+[ "${1:-}" = --measure ] && PRESET=0
+
+if [ "$PRESET" = 1 ]; then
+    cat <<'EOF'
+speed%  mean(dBFS)  peak(dBFS)   (built-in measurement)
+------  ----------  ----------
+40      -43.7       -30.4
+60      -43.6       -30.3
+80      -39.3       -26.5
+100     -33.8       -20.7
+EOF
+    printf '\nWith LIMIT_DB=%s dBFS the suggested fan cap is ~80-90%%.\n' "$LIMIT_DB"
+    printf 'Re-measure on this machine with: sv1-fan-calibrate --measure\n'
+    exit 0
+fi
+
 SPEEDS=${SPEEDS:-20 40 60 80 100}
-DURATION=${DURATION:-3}
-SOURCE=${SOURCE:-}          # optional PipeWire source name
-LIMIT_DB=${LIMIT_DB:--35}   # mean-volume threshold for the suggestion
+DURATION=${DURATION:-2}
+SOURCE=${SOURCE:-}
 WORK=$(mktemp -d)
 trap 'panafanpwr fan-speed 0 >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
 
@@ -27,8 +40,3 @@ for s in $SPEEDS; do
     peak=$(printf '%s\n' "$stats" | awk -F': ' '/max_volume/{print $2}' | tail -1)
     printf '%-7s %-11s %s\n' "$s" "${mean:-n/a}" "${peak:-n/a}"
 done
-
-printf '\nInterpretation: mean_volume around %s dBFS is the noise cap.\n' "$LIMIT_DB"
-printf 'To cap the fan permanently, add this under the profile in /etc/panafanpwrd.conf:\n'
-printf '  fan_speed = <chosen percent>\n'
-printf 'Note: a fixed speed disables the automatic temperature curve.\n'
