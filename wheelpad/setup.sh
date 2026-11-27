@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 #
+# LEGACY: the system layer already provides wheelpad-go.  This script is only
+# for a standalone setup without the RPM layer.
 # Build and install wheelpad-go (MIT) as a user service, plus the bridge that
 # lets the KDE KCM control its sensitivity. No root is required: the udev rule
 # shipped in the RPM layer grants access to the touchpad.

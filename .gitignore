@@ -1,7 +1,4 @@
 daemon/sv1-touchpad
 output/
-power/stage/
-power/stage.tar.gz
-power/acpi_call.ko
 kcm-build/
 *.rpm

@@ -4,12 +4,11 @@
 
 Name:           sv1-touchpad
 Version:        1.0.0
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
-License:        MIT
-URL:            https://github.com/example/sv1-setup
+License:        MIT GPL-3.0-or-later
+URL:            https://github.com/adam-ikari/sv1-setup
 Source0:        %{name}-%{version}.tar.gz
-Source1:        sv1-power-stage.tar.gz
 
 # Fedora 43 does not define these macros; define them explicitly.
 %global sv1_userunitdir %{_prefix}/lib/systemd/user
@@ -37,17 +36,15 @@ Requires:       python3-jeepney
 Circular ("ring") scrolling for the round touchpad of the Panasonic Let's
 Note CF-SV1, with a KDE System Settings module for its sensitivity.
 
-The wheelpad-go daemon (MIT, patched for two finger window dragging) is
-included: normal pointer events, tap-to-click, two finger right click and
-ring scrolling all work; two finger scrolling is replaced by dragging the
-window under the pointer.
+The wheelpad-go daemon (MIT, patched for two finger window dragging) handles
+normal pointer events, tap-to-click, two finger right click and ring
+scrolling; two finger scrolling is replaced by dragging the window under the
+pointer. panafanpwr (GPL-3.0-or-later) controls EC power modes and fan curves.
 
 %prep
 %setup -q
 
 %build
-make -C daemon clean
-make -C daemon CFLAGS="%{optflags} -std=gnu11"
 cmake -S kcm -B kcm-build \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=%{_prefix} \
@@ -55,11 +52,12 @@ cmake -S kcm -B kcm-build \
 cmake --build kcm-build -j%{_smp_build_ncpus}
 
 %install
-make -C daemon install DESTDIR=%{buildroot}
 DESTDIR=%{buildroot} cmake --install kcm-build
 
-# CPU/fan power management (acpi_call + panafanpwr), staged by power/build-power.sh
-tar -C %{buildroot} -xzf %{SOURCE1}
+install -D -m0644 LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE.sv1-setup
+install -m0644 wheelpad/LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE.wheelpad-go
+install -m0644 power/panafanpwr/LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE.panafanpwr
+install -m0644 power/acpi_call-src/LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE.acpi-call
 
 install -D -p -m0644 systemd/sv1-touchpad.service %{buildroot}%{sv1_userunitdir}/sv1-touchpad.service
 install -D -p -m0644 udev/70-sv1-touchpad.rules %{buildroot}%{sv1_udevrulesdir}/70-sv1-touchpad.rules
@@ -78,10 +76,40 @@ ln -s ../wheelpad.service %{buildroot}%{sv1_userunitdir}/graphical-session.targe
 install -d %{buildroot}%{sv1_userunitdir}/default.target.wants
 ln -s ../sv1-config-sync.path %{buildroot}%{sv1_userunitdir}/default.target.wants/sv1-config-sync.path
 
+# CPU/fan power management: always rebuild the module at boot from vendored
+# source, so no kernel-specific binary artifact is needed at build time.
+install -D -p -m0755 power/sv1-acpi-call %{buildroot}%{_bindir}/sv1-acpi-call
+install -d %{buildroot}%{_datadir}/sv1-acpi-call
+cp -a power/acpi_call-src %{buildroot}%{_datadir}/sv1-acpi-call/src
+install -D -p -m0644 power/sv1-acpi-call.service %{buildroot}%{sv1_unitdir}/sv1-acpi-call.service
+install -D -p -m0644 power/panafanpwrd-ppd.service.d/override.conf \
+    %{buildroot}%{sv1_unitdir}/panafanpwrd-ppd.service.d/override.conf
+install -d %{buildroot}%{sv1_unitdir}/multi-user.target.wants
+ln -s ../sv1-acpi-call.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-acpi-call.service
+
+install -d %{buildroot}%{_libexecdir}/sv1-power
+install -m0644 power/panafanpwr/src/*.py %{buildroot}%{_libexecdir}/sv1-power/
+for name in panafanpwr panafanpwrd; do
+    cat > %{buildroot}%{_bindir}/$name <<EOF
+#!/bin/sh
+exec /usr/bin/python3 %{_libexecdir}/sv1-power/$name.py "\$@"
+EOF
+    chmod 0755 %{buildroot}%{_bindir}/$name
+done
+for unit in panafanpwrd.socket panafanpwrd-ppd.service panafanpwrd-resume.service; do
+    sed 's|@PREFIX@|%{_prefix}|g' power/panafanpwr/systemd/$unit \
+        > %{buildroot}%{sv1_unitdir}/$unit
+done
+install -D -p -m0644 power/panafanpwr/conf/panafanpwrd.conf %{buildroot}%{_sysconfdir}/panafanpwrd.conf
+ln -s ../panafanpwrd-ppd.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/panafanpwrd-ppd.service
+install -d %{buildroot}%{sv1_unitdir}/sockets.target.wants
+ln -s ../panafanpwrd.socket %{buildroot}%{sv1_unitdir}/sockets.target.wants/panafanpwrd.socket
+install -d %{buildroot}%{sv1_unitdir}/sleep.target.wants
+ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
+
 %files
-%license LICENSE
+%license %{_datadir}/licenses/%{name}/LICENSE.*
 %doc README.md
-%{_bindir}/sv1-touchpad
 %{_bindir}/sv1-wheelpad
 %{_bindir}/sv1-sync-config
 %{_libexecdir}/sv1-wheelpad-go
@@ -101,7 +129,6 @@ ln -s ../sv1-config-sync.path %{buildroot}%{sv1_userunitdir}/default.target.want
 %{_libexecdir}/sv1-power/panafanpwrd.py
 %{_bindir}/sv1-acpi-call
 %{_datadir}/sv1-acpi-call/src/
-%{_datadir}/sv1-acpi-call/prebuilt/*/acpi_call.ko
 %{sv1_unitdir}/sv1-acpi-call.service
 %{sv1_unitdir}/multi-user.target.wants/sv1-acpi-call.service
 %{sv1_unitdir}/panafanpwrd-ppd.service.d/override.conf
@@ -113,10 +140,9 @@ ln -s ../sv1-config-sync.path %{buildroot}%{sv1_userunitdir}/default.target.want
 %{sv1_unitdir}/sockets.target.wants/panafanpwrd.socket
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
-%post
-depmod -a >/dev/null 2>&1 || true
-
 %changelog
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-11
+- Fix packaged acpi_call loader, licenses, clean-clone build, drop old daemon
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-10
 - Make acpi_call loading resilient across kernel upgrades
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-9

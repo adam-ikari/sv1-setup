@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 #
-# Run once AFTER rebooting into the 1.0.0-4 system layer: removes the old
+# Run once AFTER rebooting into the current system layer: removes the old
 # home-directory deployment so everything comes from the system layer.
 # Per-user settings (~/.config/sv1touchpadrc, ~/.config/wheelpad/config.toml)
 # are kept.

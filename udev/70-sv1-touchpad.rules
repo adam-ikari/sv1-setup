@@ -2,12 +2,11 @@
 #
 # Panasonic Let's Note SV1 (CF-SV1): round touchpad with ring scrolling.
 #
-#  * The real touchpad is grabbed by sv1-touchpad, which needs read access as
+#  * The real touchpad is grabbed by wheelpad-go, which needs read access as
 #    the logged in user.  The compositor opens input devices through logind
 #    and is not affected by this.
-#  * The virtual devices created by sv1-touchpad must be classified as an
-#    internal touchpad / as a mouse.  Otherwise libinput would drop the wheel
-#    events and palm detection would be less effective.
+#  * wheelpad-go mirrors normal input to "LetsNote-Virtual-Pad"; keep the real
+#    touchpad tagged as an internal touchpad for palm detection and DPTF.
 #
 # This file must be read before 73-seat-late.rules, which applies the ACLs.
 
@@ -20,7 +19,7 @@ KERNEL!="event*", GOTO="sv1_touchpad_end"
 ATTRS{name}=="Synaptics TM3562-003", TAG+="uaccess"
 ATTRS{name}=="Synaptics TM3562-003", ENV{ID_INPUT}="1", ENV{ID_INPUT_TOUCHPAD}="1", ENV{ID_INPUT_TOUCHPAD_INTEGRATION}="internal"
 
-# Wheel only virtual mouse used for the scroll notches.
-ATTRS{name}=="SV1 Circular Scroll", ENV{ID_INPUT}="1", ENV{ID_INPUT_MOUSE}="1"
+# Virtual wheel/drag devices are created by wheelpad-go.  udev's input_id
+# already classifies them correctly; keep uaccess on the real pad only.
 
 LABEL="sv1_touchpad_end"
