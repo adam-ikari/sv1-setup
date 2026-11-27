@@ -42,7 +42,7 @@ sudo systemctl reboot
 
 - `panafanpwr status` 显示 `mode: perf|eco`、`fan: auto|override:N`、`system_power_profile`。
 - 合盖策略由 `power/bazzite-power/bazzite-power-state` **统一裁决**：udev/acpid 事件只触发重新求值，最终动作完全来自 KDE `powerdevilrc` + 当前电源/盖/外接屏状态；logind 对合盖一律 `ignore`，避免事件直判和双重挂起。
-- 系统升级若重置了 `/usr/local/bin`，运行 `./power/install-power-state.sh` 恢复裁决脚本。
+- 系统升级若重置了 `/usr/local/bin`，运行 `./power/install-power-state.sh` 恢复裁决脚本。该脚本也会重新设置 SELinux 规则：`/var/lib/sv1-acpi-call/*.ko` 必须是 `modules_object_t`（否则 systemd 服务加载模块会被 AVC 拒绝），`loader.sh` 必须是 `bin_t`。
 - 盒盖/电源键唤醒在 `/etc/bazzite-power/wakeup-allowlist`（`PNP0C0D`、`PNP0C0C`），不会被 Bazzite 的 `limit-wakeup-sources.service` 误禁。
 
 ## 常用命令
