@@ -1,0 +1,17 @@
+[Unit]
+Description=Panasonic laptop power profile daemon
+After=panafanpwrd.socket dbus.socket power-profiles-daemon.service
+Wants=power-profiles-daemon.service
+Requires=dbus.socket panafanpwrd.socket
+
+[Service]
+Type=simple
+Sockets=panafanpwrd.socket
+# Load acpi_call module if not already present
+ExecStartPre=/sbin/modprobe acpi_call
+ExecStart=@PREFIX@/bin/panafanpwrd --require-systemd-socket-activation
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

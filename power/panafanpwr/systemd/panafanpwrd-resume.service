@@ -1,0 +1,12 @@
+[Unit]
+Description=Panasonic laptop power profile restore after resume
+After=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target panafanpwrd-ppd.service
+PartOf=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+Requires=panafanpwrd-ppd.service
+
+[Service]
+Type=oneshot
+ExecStart=@PREFIX@/bin/panafanpwr reset --resume --socket /run/panafanpwr/panafanpwr.sock
+
+[Install]
+WantedBy=sleep.target

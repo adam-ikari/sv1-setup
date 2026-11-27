@@ -4,7 +4,7 @@
 
 Name:           sv1-touchpad
 Version:        1.0.0
-Release:        8%{?dist}
+Release:        10%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT
 URL:            https://github.com/example/sv1-setup
@@ -99,8 +99,12 @@ ln -s ../sv1-config-sync.path %{buildroot}%{sv1_userunitdir}/default.target.want
 %{_bindir}/panafanpwrd
 %{_libexecdir}/sv1-power/panafanpwr.py
 %{_libexecdir}/sv1-power/panafanpwrd.py
-%{_prefix}/lib/modules/*/extra/acpi_call.ko
-%config(noreplace) %{_sysconfdir}/modules-load.d/acpi_call.conf
+%{_bindir}/sv1-acpi-call
+%{_datadir}/sv1-acpi-call/src/
+%{_datadir}/sv1-acpi-call/prebuilt/*/acpi_call.ko
+%{sv1_unitdir}/sv1-acpi-call.service
+%{sv1_unitdir}/multi-user.target.wants/sv1-acpi-call.service
+%{sv1_unitdir}/panafanpwrd-ppd.service.d/override.conf
 %config(noreplace) %{_sysconfdir}/panafanpwrd.conf
 %{sv1_unitdir}/panafanpwrd.socket
 %{sv1_unitdir}/panafanpwrd-ppd.service
@@ -113,6 +117,10 @@ ln -s ../sv1-config-sync.path %{buildroot}%{sv1_userunitdir}/default.target.want
 depmod -a >/dev/null 2>&1 || true
 
 %changelog
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-10
+- Make acpi_call loading resilient across kernel upgrades
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-9
+- Vendor panafanpwr source; auto-build/load acpi_call per kernel at boot
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-8
 - Add panafanpwr + acpi_call for SV1 CPU power mode and fan control
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-7

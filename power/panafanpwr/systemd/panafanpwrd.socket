@@ -1,0 +1,11 @@
+[Unit]
+Description=Panasonic laptop power & fan daemon socket
+
+[Socket]
+ListenStream=/run/panafanpwr/panafanpwr.sock
+RuntimeDirectory=panafanpwr
+SocketMode=0666
+Service=panafanpwrd-ppd.service
+
+[Install]
+WantedBy=sockets.target

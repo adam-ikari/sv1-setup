@@ -1,0 +1,12 @@
+[Unit]
+Description=Build and load acpi_call for SV1 power control
+Before=panafanpwrd-ppd.service
+ConditionPathExists=/sys/class/dmi/id/product_name
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/sv1-acpi-call
+
+[Install]
+WantedBy=multi-user.target

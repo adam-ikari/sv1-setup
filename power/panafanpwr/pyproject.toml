@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=78"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "panafanpwr"
+requires-python = ">=3.11"
+dynamic = ["version"]
+dependencies = ["jeepney"]
+authors = [
+    { name = "szern", email = "szern@aporianet.com" },
+]
+maintainers = [
+    { name = "szern", email = "szern@aporianet.com" },
+]
+license = "GPL-3.0-or-later"
+
+[project.urls]
+Homepage = "https://sr.ht/~szern/panafanpwr/"
+Repository = "https://git.sr.ht/~szern/panafanpwr"
+Issues = "https://todo.sr.ht/~szern/panafanpwr"
+"Mailing List" = "https://lists.sr.ht/~szern/panafanpwr-devel"
+
+[project.scripts]
+panafanpwr  = "panafanpwr:main"
+panafanpwrd = "panafanpwrd:main"
+
+[tool.setuptools]
+py-modules = ["panafanpwr", "panafanpwrd"]
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.dynamic]
+version = { file = ["VERSION"] }
+
+[tool.coverage.run]
+source = ["src"]
+omit = ["tests/*"]
+
+[[tool.mypy.overrides]]
+module = "jeepney.*"
+ignore_missing_imports = true
+
+[dependency-groups]
+dev = [
+    "mypy",
+    "pytest",
+    "pytest-cov",
+    "ruff",
+]

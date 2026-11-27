@@ -46,7 +46,7 @@ grep '^sensitivity' ~/.config/wheelpad/config.toml
 ```bash
 cd ~/project/sv1-setup
 ./image/build.sh rpm
-sudo rpm-ostree install ./output/sv1-touchpad-1.0.0-8*.rpm
+sudo rpm-ostree install ./output/sv1-touchpad-1.0.0-10*.rpm
 sudo systemctl reboot
 ```
 
@@ -60,14 +60,14 @@ sudo systemctl reboot
 
 ## CPU 电源管理（SV1 专属）
 
-上游 [panafanpwr](https://sr.ht/~szern/panafanpwr/)（GPL-3.0，遵循作者「不要镜像到 GitHub」的要求，源码在构建时从 sourcehut 下载，不入库）：
+上游 [panafanpwr](https://sr.ht/~szern/panafanpwr/) v0.4（GPL-3.0-or-later，源码已随仓库放在 `power/panafanpwr/`，保留原作者版权与 LICENSE，构建不依赖网络；详见其中的 `NOTICE.md`）：
 
 - 通过 `acpi_call` 写 EC，切换 SV1 的 `perf`（解除 DPTF 约 10W 限制）/`eco` 电源模式；
 - 控制风扇曲线 `quiet` / `cool`；
 - 跟随 tuned-ppd / power-profiles-daemon 的 `performance` / `balanced` / `power-saver`；
 - 配套 `acpi_call` 内核模块按当前内核头文件在本机编译。
 
-构建前运行 `power/build-power.sh` 生成 `power/stage.tar.gz`（已被 .gitignore 排除），然后按上面的 `./image/build.sh rpm` 构建即可，RPM 会把这些文件一并放进系统分层。
+`acpi_call` 不需要每次内核升级手动重编：启动时 `sv1-acpi-call.service` 会按当前内核自动编译并缓存到 `/var/lib/sv1-acpi-call/<内核版本>/`（镜像里也带了一份当前内核的预编译模块作后备），随后加载模块，panafanpwrd 再跟随 tuned-ppd 的电源配置。构建前运行 `power/build-power.sh` 生成 `power/stage.tar.gz`（已 gitignore），然后按上面的 `./image/build.sh rpm` 构建即可。
 
 安装后重启，验证：
 

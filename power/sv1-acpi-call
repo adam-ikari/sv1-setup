@@ -1,0 +1,46 @@
+#!/bin/bash
+# Build (once per kernel) and load the acpi_call module needed by panafanpwr.
+# Cached modules live in /var so they survive rpm-ostree updates; no write to
+# the immutable /usr or /lib/modules is required.
+set -euo pipefail
+
+KVER=$(uname -r)
+SRC=/usr/share/sv1-acpi-call
+CACHE=/var/lib/sv1-acpi-call/$KVER
+KO=$CACHE/acpi_call.ko
+
+if grep -q '^acpi_call ' /proc/modules; then
+    exit 0
+fi
+
+mkdir -p "$CACHE"
+
+if [ ! -f "$KO" ]; then
+    # 1) prebuilt module shipped for this exact kernel
+    if [ -f "$SRC/prebuilt/$KVER/acpi_call.ko" ]; then
+        cp "$SRC/prebuilt/$KVER/acpi_call.ko" "$KO"
+    # 2) rebuild from vendored source using the image's kernel headers
+    elif [ -d "/lib/modules/$KVER/build" ]; then
+        cp -a "$SRC/src/." "$CACHE/src/"
+        if ! make -C "/lib/modules/$KVER/build" M="$CACHE/src" modules >/dev/null 2>&1; then
+            echo "sv1-acpi-call: build failed for $KVER" >&2
+            exit 0
+        fi
+        cp "$CACHE/src/acpi_call.ko" "$KO"
+    # 3) last resort: a module cached for an older kernel (may fail to load)
+    else
+        OLD=$(find /var/lib/sv1-acpi-call -name acpi_call.ko -print -quit 2>/dev/null || true)
+        if [ -n "$OLD" ]; then
+            echo "sv1-acpi-call: no headers for $KVER, trying cached $OLD" >&2
+            KO=$OLD
+        else
+            echo "sv1-acpi-call: no headers and no module for $KVER; EC control unavailable" >&2
+            exit 0
+        fi
+    fi
+fi
+
+if ! insmod "$KO" 2>/dev/null; then
+    echo "sv1-acpi-call: cannot load $KO (kernel mismatch); EC control unavailable" >&2
+fi
+echo "sv1-acpi-call: done"
