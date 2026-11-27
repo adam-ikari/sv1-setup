@@ -21,19 +21,6 @@ KCMUtils.SimpleKCM {
         }
 
         QQC2.Switch {
-            Kirigami.FormData.label: "内置键盘 JP106："
-            text: checked ? "日文106键映射" : "不映射"
-            checked: kcm.jp106Keyboard
-            onToggled: kcm.jp106Keyboard = checked
-        }
-
-        QQC2.Label {
-            text: "仅重映射内置键盘的 ¥ / ろ 键，不影响 KDE 中设置的键盘布局与外接键盘"
-            wrapMode: Text.WordWrap
-            Layout.fillWidth: true
-        }
-
-        QQC2.Switch {
             Kirigami.FormData.label: "双指拖动窗口："
             text: checked ? "已启用" : "已禁用"
             checked: kcm.twoFingerDrag

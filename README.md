@@ -7,7 +7,7 @@
 全部组件都装进**系统分层**（RPM 层），不再依赖 home 目录里的部署：
 
 - **[wheelpad-go](https://github.com/kuroiko0429/wheelpad-go)**（MIT，作者 kuroiko）：接管真实触摸板，把普通输入原样转发到 `LetsNote-Virtual-Pad`，环形滚动通过 `LetsNote-Virtual-Wheel` 发出，双指拖动通过 `LetsNote-Virtual-Drag` 发出。`wheelpad/two-finger-drag.patch` 是本机新增的双指拖动补丁。
-- **KDE 设置模块**：系统设置 → 输入设备 → 触摸板环形滚动。包含环形滚动开关、双指拖动开关与速度、灵敏度、环形起始半径；滑杆+数字框，与 KDE 原生设置一致。
+- **KDE 设置模块**：系统设置 → 输入设备 →「触摸板环形滚动」（环形滚动、双指拖动与速度、灵敏度、环形半径）和「SV1 内置键盘」（JP106 映射开关），两个独立页面。
 - **配置桥接**：`sv1-config-sync.path` 监视 `~/.config/sv1touchpadrc`，把设置换算后写入 `~/.config/wheelpad/config.toml` 并重启 `wheelpad.service`，即时生效。
 - **电源管理**：上游 [panafanpwr](https://sr.ht/~szern/panafanpwr/) v0.4（GPL-3.0-or-later，源码 vendored 在 `power/panafanpwr/`，见 `NOTICE.md`）通过 `acpi_call` 写 EC，按 KDE/tuned-ppd 的电源配置切换 `perf`/`eco` 与风扇曲线。`acpi_call` 每次开机按当前内核从 `power/acpi_call-src/` 重编译，不产生内核版本相关的构建产物。
 

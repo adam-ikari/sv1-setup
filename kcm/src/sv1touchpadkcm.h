@@ -19,7 +19,6 @@ class Sv1TouchpadKcm : public KQuickConfigModule
     Q_PROPERTY(int sensitivity READ sensitivity WRITE setSensitivity NOTIFY settingsChanged)
     Q_PROPERTY(int ringInner READ ringInner WRITE setRingInner NOTIFY settingsChanged)
     Q_PROPERTY(bool twoFingerDrag READ twoFingerDrag WRITE setTwoFingerDrag NOTIFY settingsChanged)
-    Q_PROPERTY(bool jp106Keyboard READ jp106Keyboard WRITE setJp106Keyboard NOTIFY settingsChanged)
     Q_PROPERTY(int dragSpeed READ dragSpeed WRITE setDragSpeed NOTIFY settingsChanged)
     Q_PROPERTY(double dragSpeedMultiplier READ dragSpeedMultiplier NOTIFY settingsChanged)
     Q_PROPERTY(double degreesPerNotch READ degreesPerNotch NOTIFY settingsChanged)
@@ -35,7 +34,6 @@ public:
     int sensitivity() const;
     int ringInner() const;
     bool twoFingerDrag() const;
-    bool jp106Keyboard() const;
     int dragSpeed() const;
     double dragSpeedMultiplier() const;
     double degreesPerNotch() const;
@@ -44,7 +42,6 @@ public:
     void setSensitivity(int value);
     void setRingInner(int value);
     void setTwoFingerDrag(bool value);
-    void setJp106Keyboard(bool value);
     void setDragSpeed(int value);
 
 Q_SIGNALS:
@@ -55,6 +52,5 @@ private:
     int m_sensitivity = 55;
     int m_ringInner = 55;
     bool m_twoFingerDrag = true;
-    bool m_jp106Keyboard = false;
     int m_dragSpeed = 50;
 };

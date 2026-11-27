@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Name": "SV1 内置键盘",
+        "Description": "日文 106 键布局映射（仅对内置键盘生效）",
+        "Icon": "input-keyboard",
+        "License": "MIT",
+        "Authors": [ { "Name": "sv1-setup" } ],
+        "Category": "Hardware"
+    },
+    "X-KDE-System-Settings-Parent-Category": "keyboard",
+    "X-KDE-Weight": 20
+}

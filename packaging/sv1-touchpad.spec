@@ -4,7 +4,7 @@
 
 Name:           sv1-touchpad
 Version:        1.0.0
-Release:        12%{?dist}
+Release:        14%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -127,6 +127,8 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_udevrulesdir}/70-sv1-touchpad.rules
 %{_libdir}/qt6/plugins/plasma/kcms/systemsettings/kcm_sv1touchpad.so
 %{_datadir}/applications/kcm_sv1touchpad.desktop
+%{_libdir}/qt6/plugins/plasma/kcms/systemsettings/kcm_sv1keyboard.so
+%{_datadir}/applications/kcm_sv1keyboard.desktop
 %{_bindir}/panafanpwr
 %{_bindir}/panafanpwrd
 %{_libexecdir}/sv1-power/panafanpwr.py
@@ -145,6 +147,10 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %changelog
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-14
+- Place SV1 keyboard KCM under the Keyboard category
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-13
+- Move JP106 keyboard option into its own KCM page
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-12
 - Add internal-keyboard JP106 remap option (evdev:atkbd only)
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-11

@@ -14,17 +14,10 @@ include(KDECMakeSettings)
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick)
 find_package(KF6 6.0 REQUIRED COMPONENTS CoreAddons Config KCMUtils)
 
-# Installs the plugin into plasma/kcms/systemsettings, bakes ui/ into the
-# plugin (qrc:/kcm/kcm_sv1touchpad/main.qml) and generates the desktop file
-# used by System Settings.
 kcmutils_add_qml_kcm(kcm_sv1touchpad SOURCES src/sv1touchpadkcm.cpp)
-
 target_link_libraries(kcm_sv1touchpad PRIVATE
-    Qt6::Core
-    Qt6::Gui
-    Qt6::Quick
-    KF6::CoreAddons
-    KF6::ConfigCore
-    KF6::KCMUtils
-    KF6::KCMUtilsQuick
+    Qt6::Core Qt6::Gui Qt6::Quick
+    KF6::CoreAddons KF6::ConfigCore KF6::KCMUtils KF6::KCMUtilsQuick
 )
+
+add_subdirectory(keyboard)
