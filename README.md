@@ -76,6 +76,18 @@ panafanpwr status
 sudo modprobe acpi_call && lsmod | grep acpi_call
 ```
 
+## 合盖/电源状态裁决
+
+`power/bazzite-power/` 存放两个脚本：`bazzite-power-state`（事件只触发重新求值，动作完全由 KDE `powerdevilrc` + 当前电源/盖/外接屏状态决定）和 `sync-kde-to-logind`（logind 对合盖一律 `ignore`，避免事件直判）。
+
+系统升级若重置了 `/usr/local/bin`，运行：
+
+```bash
+./power/install-power-state.sh
+```
+
+盒盖/电源键唤醒保持在 `/etc/bazzite-power/wakeup-allowlist`（`PNP0C0D`、`PNP0C0C`），无需重复设置。
+
 ## 常用命令
 
 ```bash
