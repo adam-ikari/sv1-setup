@@ -1,0 +1,13 @@
+[Unit]
+Description=Panasonic Let's Note wheelpad (circular scrolling)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/sv1-wheelpad
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

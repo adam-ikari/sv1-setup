@@ -1,0 +1,17 @@
+{
+    "KPlugin": {
+        "Name": "触摸板环形滚动",
+        "Description": "在圆形触摸板边缘绕圈滚动，并可调节灵敏度",
+        "Icon": "input-touchpad",
+        "License": "MIT",
+        "Authors": [
+            {
+                "Name": "sv1-setup"
+            }
+        ],
+        "Category": "Hardware"
+    },
+    "X-KDE-System-Settings-Parent-Category": "pointing-devices",
+    "X-KDE-Weight": 30,
+    "X-KDE-Keywords": "touchpad,scroll,ring,circular,sensitivity,环形,触摸板,滚动,灵敏度"
+}

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+#
+# A container image with sv1-touchpad baked into the Bazzite base layer.
+# Build with ../build.sh image, then push to a registry and rebase, or use
+# ../build.sh rpm for a plain rpm-ostree layer on this machine.
+
+ARG BASE_IMAGE=ghcr.io/ublue-os/bazzite-dx:stable
+FROM ${BASE_IMAGE}
+
+COPY . /src
+
+RUN /src/packaging/build-rpm-in-container.sh /src /tmp/rpms
+
+RUN set -eux; \
+    dnf install -y /tmp/rpms/sv1-touchpad-1.0.0-7*.rpm; \
+    dnf remove -y rpm-build gcc make cmake extra-cmake-modules \
+        qt6-qtbase-devel qt6-qtdeclarative-devel \
+        kf6-kcoreaddons-devel kf6-kconfig-devel kf6-kcmutils-devel \
+        kf6-ki18n-devel; \
+    dnf clean all; \
+    rm -rf /src /tmp/rpms /tmp/sv1-touchpad-1.0.0 /tmp/rpmbuild
+
+LABEL org.opencontainers.image.title="Bazzite with SV1 circular touchpad scrolling"

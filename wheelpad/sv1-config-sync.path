@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch KDE sensitivity setting
+
+[Path]
+PathModified=%h/.config/sv1touchpadrc
+Unit=sv1-config-sync.service
+
+[Install]
+WantedBy=default.target

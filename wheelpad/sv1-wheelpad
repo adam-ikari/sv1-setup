@@ -1,0 +1,9 @@
+#!/bin/sh
+# Use the per-user config when present, otherwise seed it from the system default.
+set -eu
+CFG="$HOME/.config/wheelpad/config.toml"
+if [ ! -f "$CFG" ]; then
+    mkdir -p "$(dirname "$CFG")"
+    cp /etc/wheelpad/config.toml "$CFG"
+fi
+exec /usr/libexec/sv1-wheelpad-go --config "$CFG"

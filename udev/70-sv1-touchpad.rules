@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+#
+# Panasonic Let's Note SV1 (CF-SV1): round touchpad with ring scrolling.
+#
+#  * The real touchpad is grabbed by sv1-touchpad, which needs read access as
+#    the logged in user.  The compositor opens input devices through logind
+#    and is not affected by this.
+#  * The virtual devices created by sv1-touchpad must be classified as an
+#    internal touchpad / as a mouse.  Otherwise libinput would drop the wheel
+#    events and palm detection would be less effective.
+#
+# This file must be read before 73-seat-late.rules, which applies the ACLs.
+
+ACTION!="add|change", GOTO="sv1_touchpad_end"
+SUBSYSTEM!="input", GOTO="sv1_touchpad_end"
+KERNEL!="event*", GOTO="sv1_touchpad_end"
+
+# Real touchpad and the virtual mirror of it share the same name, so both get
+# the same treatment.
+ATTRS{name}=="Synaptics TM3562-003", TAG+="uaccess"
+ATTRS{name}=="Synaptics TM3562-003", ENV{ID_INPUT}="1", ENV{ID_INPUT_TOUCHPAD}="1", ENV{ID_INPUT_TOUCHPAD_INTEGRATION}="internal"
+
+# Wheel only virtual mouse used for the scroll notches.
+ATTRS{name}=="SV1 Circular Scroll", ENV{ID_INPUT}="1", ENV{ID_INPUT_MOUSE}="1"
+
+LABEL="sv1_touchpad_end"

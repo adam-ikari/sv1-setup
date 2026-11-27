@@ -1,0 +1,27 @@
+[device]
+name = "Synaptics TM3562-003"
+
+[wheelpad]
+center_x = 264
+center_y = 264
+deadzone = 195
+sensitivity = 0.3
+hires_step = 60
+natural_scroll = false
+
+[speed]
+thresholds = [
+  { velocity = 8.0, multiplier = 4 },
+  { velocity = 4.0, multiplier = 3 },
+  { velocity = 2.0, multiplier = 2 },
+]
+
+[inertia]
+enabled = true
+friction = 0.85
+min_velocity = 0.5
+interval = 0.016
+
+[gesture]
+two_finger_drag = true
+drag_speed = 1.0

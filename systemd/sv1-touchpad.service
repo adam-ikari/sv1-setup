@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+#
+# User service: one instance per graphical session, running as the logged in
+# user.  It needs no root privileges: /dev/uinput is accessible through the
+# uaccess ACL and the real touchpad is made readable by the udev rule.
+
+[Unit]
+Description=Circular (ring) scrolling for the Panasonic SV1 touchpad
+Documentation=file:///usr/share/doc/sv1-touchpad/README.md
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/sv1-touchpad
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

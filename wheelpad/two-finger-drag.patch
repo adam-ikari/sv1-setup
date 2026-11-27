@@ -1,0 +1,261 @@
+diff --git a/config.go b/config.go
+index a70717a..0ee8473 100644
+--- a/config.go
++++ b/config.go
+@@ -30,6 +30,11 @@ type SpeedConfig struct {
+ 	Thresholds []Threshold `toml:"thresholds"`
+ }
+ 
++type GestureConfig struct {
++	TwoFingerDrag bool    `toml:"two_finger_drag"`
++	DragSpeed     float64 `toml:"drag_speed"`
++}
++
+ type InertiaConfig struct {
+ 	Enabled     bool    `toml:"enabled"`
+ 	Friction    float64 `toml:"friction"`
+@@ -42,6 +47,7 @@ type Config struct {
+ 	Wheelpad WheelpadConfig `toml:"wheelpad"`
+ 	Speed    SpeedConfig    `toml:"speed"`
+ 	Inertia  InertiaConfig  `toml:"inertia"`
++	Gesture  GestureConfig  `toml:"gesture"`
+ }
+ 
+ // NewDefaultConfig returns a configuration pre-populated with standard default values.
+@@ -71,6 +77,10 @@ func NewDefaultConfig() Config {
+ 			MinVelocity: 0.5,
+ 			Interval:    0.016,
+ 		},
++		Gesture: GestureConfig{
++			TwoFingerDrag: true,
++			DragSpeed:     1.0,
++		},
+ 	}
+ }
+ 
+diff --git a/daemon.go b/daemon.go
+index cb123fb..b5c98c7 100644
+--- a/daemon.go
++++ b/daemon.go
+@@ -16,12 +16,14 @@ type slotState struct {
+ }
+ 
+ type WheelpadDaemon struct {
+-	cfgWp    WheelpadConfig
+-	cfgSpeed SpeedConfig
++	cfgWp     WheelpadConfig
++	cfgSpeed  SpeedConfig
++	cfgGesture GestureConfig
+ 
+ 	pad     *evdev.InputDevice
+ 	vPad    *VirtualDevice
+ 	vScroll *evdev.InputDevice
++	vDrag   *evdev.InputDevice
+ 	inertia *InertiaEngine
+ 
+ 	writeMutex *sync.Mutex
+@@ -47,6 +49,13 @@ type WheelpadDaemon struct {
+ 	slots [maxSlots]slotState
+ 
+ 	scrollSign int32
++
++	// two finger window dragging
++	dragArmed  bool
++	dragActive bool
++	dragLastX  int
++	dragLastY  int
++	dragTravel int
+ }
+ 
+ // NewWheelpadDaemon instantiates the WheelpadDaemon, establishing grabs and virtual devices.
+@@ -95,6 +104,26 @@ func NewWheelpadDaemon(devicePath string, cfg Config) (*WheelpadDaemon, error) {
+ 		return nil, err
+ 	}
+ 
++	// Virtual pointer used by the three finger window drag gesture.
++	dragCapabilities := map[evdev.EvType][]evdev.EvCode{
++		evdev.EV_KEY: {evdev.BTN_LEFT},
++		evdev.EV_REL: {evdev.REL_X, evdev.REL_Y},
++	}
++	dragID := evdev.InputID{
++		BusType: 0x03,
++		Vendor:  0x0001,
++		Product: 0x0002,
++		Version: 1,
++	}
++	vDrag, err := evdev.CreateDevice("LetsNote-Virtual-Drag", dragID, dragCapabilities)
++	if err != nil {
++		vScroll.Close()
++		vPad.Close()
++		pad.Ungrab()
++		pad.Close()
++		return nil, err
++	}
++
+ 	writeMutex := &sync.Mutex{}
+ 	inertia := NewInertiaEngine(vScroll, writeMutex, cfg.Inertia)
+ 
+@@ -104,12 +133,14 @@ func NewWheelpadDaemon(devicePath string, cfg Config) (*WheelpadDaemon, error) {
+ 	}
+ 
+ 	daemon := &WheelpadDaemon{
+-		cfgWp:    cfg.Wheelpad,
+-		cfgSpeed: cfg.Speed,
++		cfgWp:      cfg.Wheelpad,
++		cfgSpeed:   cfg.Speed,
++		cfgGesture: cfg.Gesture,
+ 
+ 		pad:     pad,
+ 		vPad:    vPad,
+ 		vScroll: vScroll,
++		vDrag:   vDrag,
+ 		inertia: inertia,
+ 
+ 		writeMutex: writeMutex,
+@@ -143,6 +174,7 @@ func (d *WheelpadDaemon) Cleanup() {
+ 	d.pad.Ungrab()
+ 	d.vPad.Close()
+ 	d.vScroll.Close()
++	d.vDrag.Close()
+ 	d.pad.Close()
+ }
+ 
+@@ -196,6 +228,25 @@ func (d *WheelpadDaemon) primaryPosition() {
+ func (d *WheelpadDaemon) processFrame() {
+ 	d.primaryPosition()
+ 	d.detectFingerCount()
++
++	if d.cfgGesture.TwoFingerDrag && d.activeFingers() >= 2 {
++		if d.scrollMode {
++			// a multi-finger gesture is never a ring scroll
++			d.scrollMode = false
++			d.hasLastAngle = false
++			d.inertia.Stop()
++			logDebug("複数指でスクロールモード解除")
++		}
++		d.handleDrag(true)
++		if d.dragActive {
++			return
++		}
++	} else {
++		// also called with fewer fingers (or when disabled) so a running
++		// drag is released
++		d.handleDrag(d.cfgGesture.TwoFingerDrag)
++	}
++
+ 	if d.detectTouchChange() {
+ 		return
+ 	}
+@@ -269,6 +320,10 @@ func (d *WheelpadDaemon) detectFingerCount() {
+ 				if e.Value != 0 {
+ 					d.fingerCount = 2
+ 				}
++			} else if e.Code == evdev.BTN_TOOL_TRIPLETAP {
++				if e.Value != 0 {
++					d.fingerCount = 3
++				}
+ 			}
+ 		}
+ 	}
+@@ -351,6 +406,101 @@ func (d *WheelpadDaemon) handleScroll() {
+ 	d.lastTime = now
+ }
+ 
++// activeFingers counts the touches the kernel currently reports.
++func (d *WheelpadDaemon) activeFingers() int {
++	n := 0
++	for i := range d.slots {
++		if d.slots[i].active {
++			n++
++		}
++	}
++	return n
++}
++
++// dragCentroid is the average position of all active fingers.
++func (d *WheelpadDaemon) dragCentroid() (int, int) {
++	n, sx, sy := 0, 0, 0
++	for i := range d.slots {
++		if d.slots[i].active {
++			sx += d.slots[i].x
++			sy += d.slots[i].y
++			n++
++		}
++	}
++	if n == 0 {
++		return d.dragLastX, d.dragLastY
++	}
++	return sx / n, sy / n
++}
++
++// handleDrag implements "two fingers down and move" as a normal mouse
++// drag: a left button press plus relative motion on a virtual pointer.
++// A two finger *tap* is never turned into a drag, so the right click
++// mapping from libinput keeps working.
++func (d *WheelpadDaemon) handleDrag(enabled bool) {
++	if !enabled || d.activeFingers() < 2 {
++		if d.dragActive {
++			d.writeMutex.Lock()
++			d.vDrag.WriteOne(&evdev.InputEvent{
++				Type: evdev.EV_KEY, Code: evdev.BTN_LEFT, Value: 0,
++			})
++			d.vDrag.WriteOne(&evdev.InputEvent{
++				Type: evdev.EV_SYN, Code: evdev.SYN_REPORT, Value: 0,
++			})
++			d.writeMutex.Unlock()
++			logInfo("二指ドラッグ終了")
++		}
++		d.dragActive = false
++		d.dragArmed = false
++		return
++	}
++
++	x, y := d.dragCentroid()
++	if !d.dragArmed {
++		d.dragArmed = true
++		d.dragLastX, d.dragLastY = x, y
++		d.dragTravel = 0
++		return
++	}
++
++	dx, dy := x-d.dragLastX, y-d.dragLastY
++	d.dragLastX, d.dragLastY = x, y
++	d.dragTravel += int(math.Abs(float64(dx))) + int(math.Abs(float64(dy)))
++
++	if !d.dragActive {
++		// small movement threshold keeps three finger taps intact
++		if d.dragTravel < 18 {
++			return
++		}
++		d.dragActive = true
++		d.writeMutex.Lock()
++		d.vDrag.WriteOne(&evdev.InputEvent{
++			Type: evdev.EV_KEY, Code: evdev.BTN_LEFT, Value: 1,
++		})
++		d.vDrag.WriteOne(&evdev.InputEvent{
++			Type: evdev.EV_SYN, Code: evdev.SYN_REPORT, Value: 0,
++		})
++		d.writeMutex.Unlock()
++		logInfo("二指ドラッグ開始")
++	}
++
++	speed := d.cfgGesture.DragSpeed
++	if speed <= 0 {
++		speed = 1.0
++	}
++	d.writeMutex.Lock()
++	d.vDrag.WriteOne(&evdev.InputEvent{
++		Type: evdev.EV_REL, Code: evdev.REL_X, Value: int32(float64(dx) * speed),
++	})
++	d.vDrag.WriteOne(&evdev.InputEvent{
++		Type: evdev.EV_REL, Code: evdev.REL_Y, Value: int32(float64(dy) * speed),
++	})
++	d.vDrag.WriteOne(&evdev.InputEvent{
++		Type: evdev.EV_SYN, Code: evdev.SYN_REPORT, Value: 0,
++	})
++	d.writeMutex.Unlock()
++}
++
+ func (d *WheelpadDaemon) forwardEvents() {
+ 	for _, e := range d.buffer {
+ 		// Forward regular touchpad inputs to the virtual touchpad

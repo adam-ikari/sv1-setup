@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MIT
+#
+# Build helper for the daemon.  The RPM (packaging/sv1-touchpad.spec) uses
+# this Makefile too, so keep it dependency free.
+
+PREFIX  ?= /usr
+DESTDIR ?=
+CC      ?= gcc
+CFLAGS  ?= -O2 -g
+CFLAGS  += -Wall -Wextra -std=gnu11
+LDLIBS  += -lm
+
+all: sv1-touchpad
+
+sv1-touchpad: sv1-touchpad.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $< $(LDFLAGS) $(LDLIBS)
+
+# no hardware, no root needed
+check: sv1-touchpad
+	./sv1-touchpad --selftest
+	./sv1-touchpad --test-filter
+
+install: sv1-touchpad
+	install -D -m0755 sv1-touchpad $(DESTDIR)$(PREFIX)/bin/sv1-touchpad
+	install -D -m0644 ../systemd/sv1-touchpad.service \
+		$(DESTDIR)$(PREFIX)/lib/systemd/user/sv1-touchpad.service
+	install -D -m0644 ../udev/70-sv1-touchpad.rules \
+		$(DESTDIR)$(PREFIX)/lib/udev/rules.d/70-sv1-touchpad.rules
+
+clean:
+	rm -f sv1-touchpad
+
+.PHONY: all check install clean
