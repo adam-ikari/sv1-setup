@@ -65,5 +65,7 @@ fi
 
 systemctl --user restart wheelpad.service
 
-# Apply internal-keyboard JP106 remap (system helper via polkit)
-pkexec /usr/bin/sv1-keyboard-layout "$RC" >/dev/null 2>&1 || true
+# Ask the root path unit to apply the internal-keyboard JP106 remap
+D=$(sed -n 's/^Jp106Keyboard=\(true\|false\).*/\1/p' "$RC" | tail -1)
+[ -n "$D" ] || D=false
+printf '%s\n' "$D" > /tmp/sv1-jp106-flag

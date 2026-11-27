@@ -1,0 +1,6 @@
+[Unit]
+Description=Apply SV1 internal keyboard JP106 remap
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sv1-keyboard-layout

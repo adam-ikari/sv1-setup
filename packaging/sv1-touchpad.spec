@@ -4,7 +4,7 @@
 
 Name:           sv1-touchpad
 Version:        1.0.0
-Release:        14%{?dist}
+Release:        15%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -66,7 +66,10 @@ install -D -p -m0644 udev/70-sv1-touchpad.rules %{buildroot}%{sv1_udevrulesdir}/
 install -D -p -m0755 wheelpad/bin/wheelpad-go %{buildroot}%{_libexecdir}/sv1-wheelpad-go
 install -D -p -m0755 wheelpad/sv1-wheelpad %{buildroot}%{_bindir}/sv1-wheelpad
 install -D -p -m0755 keyboard/sv1-keyboard-layout %{buildroot}%{_bindir}/sv1-keyboard-layout
-install -D -p -m0644 keyboard/50-sv1-keyboard.rules %{buildroot}%{_datadir}/polkit-1/rules.d/50-sv1-keyboard.rules
+install -D -p -m0644 keyboard/sv1-keyboard-apply.service %{buildroot}%{sv1_unitdir}/sv1-keyboard-apply.service
+install -D -p -m0644 keyboard/sv1-keyboard-apply.path %{buildroot}%{sv1_unitdir}/sv1-keyboard-apply.path
+install -d %{buildroot}%{sv1_unitdir}/paths.target.wants
+ln -s ../sv1-keyboard-apply.path %{buildroot}%{sv1_unitdir}/paths.target.wants/sv1-keyboard-apply.path
 install -D -p -m0755 wheelpad/sv1-sync-config.sh %{buildroot}%{_bindir}/sv1-sync-config
 install -D -p -m0644 wheelpad/config.toml %{buildroot}%{_sysconfdir}/wheelpad/config.toml
 
@@ -114,7 +117,9 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %doc README.md
 %{_bindir}/sv1-wheelpad
 %{_bindir}/sv1-keyboard-layout
-%{_datadir}/polkit-1/rules.d/50-sv1-keyboard.rules
+%{sv1_unitdir}/sv1-keyboard-apply.service
+%{sv1_unitdir}/sv1-keyboard-apply.path
+%{sv1_unitdir}/paths.target.wants/sv1-keyboard-apply.path
 %{_bindir}/sv1-sync-config
 %{_libexecdir}/sv1-wheelpad-go
 %config(noreplace) %{_sysconfdir}/wheelpad/config.toml
@@ -147,6 +152,8 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %changelog
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-15
+- Replace polkit helper with root path unit; fix legacy sync service path
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-14
 - Place SV1 keyboard KCM under the Keyboard category
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-13

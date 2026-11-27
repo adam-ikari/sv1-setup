@@ -3,4 +3,4 @@ Description=Apply KDE ring sensitivity to wheelpad-go
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/bin/sv1-sync-config.sh
+ExecStart=/usr/bin/sv1-sync-config

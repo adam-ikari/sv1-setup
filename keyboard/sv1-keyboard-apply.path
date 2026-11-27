@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch SV1 keyboard layout flag
+
+[Path]
+PathModified=/tmp/sv1-jp106-flag
+Unit=sv1-keyboard-apply.service
+
+[Install]
+WantedBy=paths.target
