@@ -88,6 +88,16 @@ sudo modprobe acpi_call && lsmod | grep acpi_call
 
 盒盖/电源键唤醒保持在 `/etc/bazzite-power/wakeup-allowlist`（`PNP0C0D`、`PNP0C0C`），无需重复设置。
 
+## 内核模块加载修复
+
+RPM 自带的加载脚本可能用到陈旧缓存导致 `kernel mismatch`。仓库里提供按当前内核**每次重编译并加载**的版本：
+
+```bash
+./power/install-acpi-loader.sh
+```
+
+它会安装 `/var/lib/sv1-acpi-call/loader.sh`、两个 systemd drop-in，并设置 SELinux `bin_t` 标签。安装后 `panafanpwr status` 应能显示 `mode: perf/eco`、`fan: auto`。
+
 ## 常用命令
 
 ```bash
