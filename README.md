@@ -18,7 +18,7 @@
 ```bash
 cd ~/project/sv1-setup
 ./image/build.sh rpm                 # 容器内按目标系统构建 RPM
-sudo rpm-ostree install ./output/sv1-touchpad-1.0.0-11*.rpm
+sudo rpm-ostree install ./output/sv1-touchpad-1.0.0-12*.rpm
 sudo systemctl reboot
 ```
 

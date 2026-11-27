@@ -4,7 +4,7 @@
 
 Name:           sv1-touchpad
 Version:        1.0.0
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -65,6 +65,8 @@ install -D -p -m0644 udev/70-sv1-touchpad.rules %{buildroot}%{sv1_udevrulesdir}/
 # wheelpad-go and the KDE settings bridge
 install -D -p -m0755 wheelpad/bin/wheelpad-go %{buildroot}%{_libexecdir}/sv1-wheelpad-go
 install -D -p -m0755 wheelpad/sv1-wheelpad %{buildroot}%{_bindir}/sv1-wheelpad
+install -D -p -m0755 keyboard/sv1-keyboard-layout %{buildroot}%{_bindir}/sv1-keyboard-layout
+install -D -p -m0644 keyboard/50-sv1-keyboard.rules %{buildroot}%{_datadir}/polkit-1/rules.d/50-sv1-keyboard.rules
 install -D -p -m0755 wheelpad/sv1-sync-config.sh %{buildroot}%{_bindir}/sv1-sync-config
 install -D -p -m0644 wheelpad/config.toml %{buildroot}%{_sysconfdir}/wheelpad/config.toml
 
@@ -111,6 +113,8 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %license %{_datadir}/licenses/%{name}/LICENSE.*
 %doc README.md
 %{_bindir}/sv1-wheelpad
+%{_bindir}/sv1-keyboard-layout
+%{_datadir}/polkit-1/rules.d/50-sv1-keyboard.rules
 %{_bindir}/sv1-sync-config
 %{_libexecdir}/sv1-wheelpad-go
 %config(noreplace) %{_sysconfdir}/wheelpad/config.toml
@@ -141,6 +145,8 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %changelog
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-12
+- Add internal-keyboard JP106 remap option (evdev:atkbd only)
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-11
 - Fix packaged acpi_call loader, licenses, clean-clone build, drop old daemon
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-10

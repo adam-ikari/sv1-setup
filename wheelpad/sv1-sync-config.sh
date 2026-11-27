@@ -64,3 +64,6 @@ TOML_EOF
 fi
 
 systemctl --user restart wheelpad.service
+
+# Apply internal-keyboard JP106 remap (system helper via polkit)
+pkexec /usr/bin/sv1-keyboard-layout "$RC" >/dev/null 2>&1 || true

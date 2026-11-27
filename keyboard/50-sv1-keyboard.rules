@@ -1,0 +1,9 @@
+// Allow the active desktop user to toggle only this keyboard helper without
+// a password prompt (the helper itself validates its input path).
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.policykit.exec" &&
+        action.lookup("program") == "/usr/bin/sv1-keyboard-layout" &&
+        subject.isActiveSeat() && subject.user() !== "root") {
+        return polkit.Result.YES;
+    }
+});

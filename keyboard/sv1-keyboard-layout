@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Enable/disable the JP106 key remap for the INTERNAL (i8042/AT) keyboard
+# only. Matches "evdev:atkbd", so USB/Bluetooth external keyboards are never
+# touched and KDE's configured layouts stay unchanged.
+set -euo pipefail
+RC=${1:-}
+case "$RC" in
+    /home/*|/var/home/*|/root/*) ;;
+    *) exit 2 ;;
+esac
+[ -r "$RC" ] || exit 0
+
+V=$(sed -n 's/^Jp106Keyboard=\(true\|false\).*/\1/p' "$RC" | tail -1)
+[ -n "$V" ] || V=false
+
+HWDB=/etc/udev/hwdb.d/99-sv1-jp106.hwdb
+if [ "$V" = true ]; then
+    cat > "$HWDB" <<'HWDB_EOF'
+# SV1 internal keyboard (AT/i8042) only: adapt JP106 extra keys to the
+# backslash/pipe keys of the user's existing KDE layout.
+evdev:atkbd:dmi:*
+ KEYBOARD_KEY_7d=102nd
+ KEYBOARD_KEY_73=backslash
+HWDB_EOF
+    restorecon -F "$HWDB" 2>/dev/null || true
+else
+    rm -f "$HWDB"
+fi
+systemd-hwdb update
+udevadm trigger --sysname-match=event2 2>/dev/null || true
