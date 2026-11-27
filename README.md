@@ -46,7 +46,7 @@ grep '^sensitivity' ~/.config/wheelpad/config.toml
 ```bash
 cd ~/project/sv1-setup
 ./image/build.sh rpm
-sudo rpm-ostree install ./output/sv1-touchpad-1.0.0-7*.rpm
+sudo rpm-ostree install ./output/sv1-touchpad-1.0.0-8*.rpm
 sudo systemctl reboot
 ```
 
@@ -57,6 +57,24 @@ sudo systemctl reboot
 ```
 
 完整镜像层：`./image/build.sh image` → 推送仓库 → `rpm-ostree rebase ostree-unverified-registry:<仓库>`。
+
+## CPU 电源管理（SV1 专属）
+
+上游 [panafanpwr](https://sr.ht/~szern/panafanpwr/)（GPL-3.0，遵循作者「不要镜像到 GitHub」的要求，源码在构建时从 sourcehut 下载，不入库）：
+
+- 通过 `acpi_call` 写 EC，切换 SV1 的 `perf`（解除 DPTF 约 10W 限制）/`eco` 电源模式；
+- 控制风扇曲线 `quiet` / `cool`；
+- 跟随 tuned-ppd / power-profiles-daemon 的 `performance` / `balanced` / `power-saver`；
+- 配套 `acpi_call` 内核模块按当前内核头文件在本机编译。
+
+构建前运行 `power/build-power.sh` 生成 `power/stage.tar.gz`（已被 .gitignore 排除），然后按上面的 `./image/build.sh rpm` 构建即可，RPM 会把这些文件一并放进系统分层。
+
+安装后重启，验证：
+
+```bash
+panafanpwr status
+sudo modprobe acpi_call && lsmod | grep acpi_call
+```
 
 ## 常用命令
 

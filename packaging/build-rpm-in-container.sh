@@ -30,6 +30,7 @@ rm -rf /tmp/rpmbuild "/tmp/sv1-touchpad-$VERSION"
 mkdir -p /tmp/rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 cp -a "$SRC" "/tmp/sv1-touchpad-$VERSION"
 tar -C /tmp -czf "/tmp/rpmbuild/SOURCES/sv1-touchpad-$VERSION.tar.gz" "sv1-touchpad-$VERSION"
+cp -v "$SRC/power/stage.tar.gz" /tmp/rpmbuild/SOURCES/sv1-power-stage.tar.gz
 
 rpmbuild -bb --define "_topdir /tmp/rpmbuild" "$SRC/packaging/sv1-touchpad.spec"
 

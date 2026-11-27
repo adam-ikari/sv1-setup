@@ -12,7 +12,7 @@ COPY . /src
 RUN /src/packaging/build-rpm-in-container.sh /src /tmp/rpms
 
 RUN set -eux; \
-    dnf install -y /tmp/rpms/sv1-touchpad-1.0.0-7*.rpm; \
+    dnf install -y /tmp/rpms/sv1-touchpad-1.0.0-8*.rpm; \
     dnf remove -y rpm-build gcc make cmake extra-cmake-modules \
         qt6-qtbase-devel qt6-qtdeclarative-devel \
         kf6-kcoreaddons-devel kf6-kconfig-devel kf6-kcmutils-devel \

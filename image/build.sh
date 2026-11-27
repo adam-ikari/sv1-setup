@@ -10,6 +10,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BASE_IMAGE="${BASE_IMAGE:-ghcr.io/ublue-os/bazzite-dx:stable}"
 MODE="${1:-image}"
 
+# stage kernel module + upstream panafanpwr tarball (not committed to git)
+"$ROOT/power/build-power.sh"
+
 case "$MODE" in
     image)
         TAG="${TAG:-localhost/sv1-touchpad:latest}"
