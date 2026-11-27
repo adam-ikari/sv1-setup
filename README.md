@@ -45,6 +45,17 @@ sudo systemctl reboot
 - 系统升级若重置了 `/usr/local/bin`，运行 `./power/install-power-state.sh` 恢复裁决脚本。该脚本也会重新设置 SELinux 规则：`/var/lib/sv1-acpi-call/*.ko` 必须是 `modules_object_t`（否则 systemd 服务加载模块会被 AVC 拒绝），`loader.sh` 必须是 `bin_t`。
 - 盒盖/电源键唤醒在 `/etc/bazzite-power/wakeup-allowlist`（`PNP0C0D`、`PNP0C0C`），不会被 Bazzite 的 `limit-wakeup-sources.service` 误禁。
 
+## 风扇噪音校准
+
+一次性用内置麦克风测量各档转速的噪音，给出建议上限（不会持续监听）：
+
+```bash
+sv1-fan-calibrate            # 安静环境下运行
+LIMIT_DB=-38 sv1-fan-calibrate
+```
+
+实测参考：40%/60% ≈ -43.7 dB，80% ≈ -39.3 dB，100% ≈ -33.8 dB。平衡模式默认 `eco` 功耗 + `cool` 风扇曲线（避免上游 `quiet` 曲线过热）。
+
 ## 常用命令
 
 ```bash

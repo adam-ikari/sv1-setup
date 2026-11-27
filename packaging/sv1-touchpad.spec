@@ -4,7 +4,7 @@
 
 Name:           sv1-touchpad
 Version:        1.0.0
-Release:        15%{?dist}
+Release:        16%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -71,6 +71,8 @@ install -D -p -m0644 keyboard/sv1-keyboard-apply.path %{buildroot}%{sv1_unitdir}
 install -d %{buildroot}%{sv1_unitdir}/paths.target.wants
 ln -s ../sv1-keyboard-apply.path %{buildroot}%{sv1_unitdir}/paths.target.wants/sv1-keyboard-apply.path
 install -D -p -m0755 wheelpad/sv1-sync-config.sh %{buildroot}%{_bindir}/sv1-sync-config
+%{_bindir}/sv1-fan-calibrate
+install -D -p -m0755 fan/noise-calibrate.sh %{buildroot}%{_bindir}/sv1-fan-calibrate
 install -D -p -m0644 wheelpad/config.toml %{buildroot}%{_sysconfdir}/wheelpad/config.toml
 
 for u in wheelpad.service sv1-config-sync.service sv1-config-sync.path; do
@@ -152,6 +154,9 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %changelog
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-16
+- Add one-shot microphone fan-noise calibration tool
+- Balanced profile uses eco power limit with cool fan curve
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-15
 - Replace polkit helper with root path unit; fix legacy sync service path
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-14
