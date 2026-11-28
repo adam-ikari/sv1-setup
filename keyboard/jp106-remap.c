@@ -134,6 +134,8 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
     case KEY_EQUAL: if (shift) { *out = KEY_GRAVE; *need_shift = true; }
                     else { *out = KEY_6; *need_shift = true; } return true;
     case KEY_YEN: *unicode = true; return true;                            /* ¥ U+00A5 */
+    case KEY_MUHENKAN: *out = KEY_PAGEUP; return true;                     /* 無変換 */
+    case KEY_HENKAN: *out = KEY_PAGEDOWN; return true;                     /* 変換 */
     case KEY_RO: *out = KEY_BACKSLASH; return true;                        /* backslash */
     case KEY_LEFTBRACE: if (shift) { *out = KEY_GRAVE; *suppress_shift = true; }
                         else { *out = KEY_2; *need_shift = true; } return true; // @ `
