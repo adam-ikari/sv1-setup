@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -168,5 +168,8 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %changelog
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-2
+- Ship the JIS keycap remapper in the system layer; update keyboard KCM text
+
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-1
 - Renamed package to bazzite-sv1-tweaks (touchpad, keyboard, power and fan)
