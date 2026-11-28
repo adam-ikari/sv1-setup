@@ -1,20 +1,52 @@
 #!/usr/bin/env bash
-# Temperature -> fan-speed curve with per-profile point sets.
-# The effective temperature is max(skin, cpu-15); CPU >= 95C forces 100%.
+# Temperature -> fan-speed curve.
+#
+# Below QUIET_BELOW core temperature the fan is parked at QUIET_SPEED (silent).
+# Above it, the fan follows a per-profile curve keyed on CPU core temperature,
+# with the skin sensors used as a floor. CPU >= 95C always forces 100%.
 set -u
 CONF=/etc/sv1-fan-curve.conf
 [ -r "$CONF" ] || exit 1
 # shellcheck source=/dev/null
 source "$CONF"
 
-cpu_file=$(ls /sys/devices/system/cpu/coretemp.0/hwmon/hwmon*/temp1_input 2>/dev/null | head -1)
-[ -n "$cpu_file" ] || cpu_file=$(ls /sys/devices/platform/coretemp.0/hwmon/hwmon*/temp1_input 2>/dev/null | head -1)
+# Collect all coretemp inputs, not just temp1, and use the hottest core.
+cpu_files=""
+for f in /sys/devices/platform/coretemp.0/hwmon/hwmon*/temp*_input \
+         /sys/devices/system/cpu/coretemp.0/hwmon/hwmon*/temp*_input; do
+    [ -r "$f" ] && cpu_files="$cpu_files $f"
+done
 
 read_temp() {
     local f=$1 v
     [ -r "$f" ] || return 0
     v=$(cat "$f" 2>/dev/null) || return 0
     printf '%s' "$((v / 1000))"
+}
+
+read_cpu_temp() {
+    local f v m=0
+    for f in $cpu_files; do
+        v=$(read_temp "$f")
+        [ -n "$v" ] || continue
+        [ "$v" -gt "$m" ] && m=$v
+    done
+    printf '%s' "$m"
+}
+
+read_skin_temp() {
+    local z v type m=0
+    for z in /sys/class/thermal/thermal_zone*; do
+        type=$(cat "$z/type" 2>/dev/null) || continue
+        case "$type" in
+            acpitz|SEN1|SEN2|SEN3|SEN4|SEN6)
+                v=$(read_temp "$z/temp")
+                [ -n "$v" ] || continue
+                [ "$v" -gt "$m" ] && m=$v
+                ;;
+        esac
+    done
+    printf '%s' "$m"
 }
 
 active_profile() {
@@ -25,8 +57,12 @@ active_profile() {
         sed -n "s/.*<'\([^']*\)'>.*/\1/p"
 }
 
+quiet_below=${QUIET_BELOW:-70}
+quiet_speed=${QUIET_SPEED:-10}
+
 last_speed=-1
 last_t=-999
+last_quiet=
 while true; do
     profile=$(active_profile)
     case "$profile" in
@@ -49,32 +85,34 @@ while true; do
             ;;
     esac
 
-    cpu=$(read_temp "$cpu_file"); cpu=${cpu:-0}
-    skin=0
-    for z in /sys/class/thermal/thermal_zone*; do
-        case "$(cat "$z/type" 2>/dev/null)" in
-            acpitz|SEN1|SEN2|SEN3|SEN4|SEN6)
-                v=$(read_temp "$z/temp"); v=${v:-0}
-                [ "$v" -gt "$skin" ] && skin=$v
-                ;;
-        esac
-    done
+    cpu=$(read_cpu_temp); cpu=${cpu:-0}
+    skin=$(read_skin_temp); skin=${skin:-0}
 
-    t=$((skin > cpu - 15 ? skin : cpu - 15))
-    [ "$t" -lt 0 ] && t=0
-    speed=$min_speed
-    for p in $points; do
-        th=${p%%:*}; sp=${p##*:}
-        [ "$t" -ge "$th" ] && speed=$sp
-    done
+    if [ "$cpu" -lt "$quiet_below" ]; then
+        # Cool enough: park the fan, ignore skin sensor noise.
+        quiet=true
+        speed=$quiet_speed
+        t=$cpu
+    else
+        quiet=false
+        t=$cpu
+        [ "$skin" -gt "$t" ] && t=$skin
+        speed=$min_speed
+        for p in $points; do
+            th=${p%%:*}; sp=${p##*:}
+            [ "$t" -ge "$th" ] && speed=$sp
+        done
+    fi
     [ "$cpu" -ge 95 ] && speed=100
     [ "$speed" -le "${MAX_SPEED:-100}" ] || speed=${MAX_SPEED:-100}
 
     if [ "$speed" != "$last_speed" ] && \
-       { [ "$last_speed" -lt 0 ] || [ "$t" -ge $((last_t + HYST)) ] || [ "$t" -le $((last_t - HYST)) ]; }; then
+       { [ "$last_speed" -lt 0 ] || [ "$quiet" != "$last_quiet" ] || \
+         [ "$t" -ge $((last_t + HYST)) ] || [ "$t" -le $((last_t - HYST)) ]; }; then
         panafanpwr fan-speed "$speed" >/dev/null 2>&1 || true
         last_speed=$speed
         last_t=$t
+        last_quiet=$quiet
     fi
     sleep "$POLL"
 done
