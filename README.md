@@ -9,6 +9,7 @@
 - **[wheelpad-go](https://github.com/kuroiko0429/wheelpad-go)**（MIT，作者 kuroiko）：接管真实触摸板，把普通输入原样转发到 `LetsNote-Virtual-Pad`，环形滚动通过 `LetsNote-Virtual-Wheel` 发出，双指拖动通过 `LetsNote-Virtual-Drag` 发出。`wheelpad/two-finger-drag.patch` 是本机新增的双指拖动补丁。
 - **KDE 设置模块**：系统设置 → 输入设备 →「触摸板环形滚动」（环形滚动、双指拖动与速度、灵敏度、环形半径）和「SV1 内置键盘」（JP106 映射开关），两个独立页面。
 - **配置桥接**：`sv1-config-sync.path` 监视 `~/.config/sv1touchpadrc`，把设置换算后写入 `~/.config/wheelpad/config.toml` 并重启 `wheelpad.service`，即时生效。
+- **常驻组件（Go）**：`sv1-fan-curve`（温度→风扇曲线）与 `sv1-sync-config`（设置桥接）用静态链接的 Go 程序实现，不再启动任何外部命令；D-Bus 依赖已 vendored，容器内构建无需联网。
 - **电源管理**：上游 [panafanpwr](https://sr.ht/~szern/panafanpwr/) v0.4（GPL-3.0-or-later，源码 vendored 在 `power/panafanpwr/`，见 `NOTICE.md`）通过 `acpi_call` 写 EC，按 KDE/tuned-ppd 的电源配置切换 `perf`/`eco` 与风扇曲线。`acpi_call` 每次开机按当前内核从 `power/acpi_call-src/` 重编译，不产生内核版本相关的构建产物。
 
 早期自带的 C 代理守护进程已从包中移除；`udev/70-sv1-touchpad.rules` 只保留给 wheelpad-go 读真实触摸板的 uaccess 权限。
@@ -17,7 +18,7 @@
 
 ```bash
 cd ~/project/sv1-setup
-./image/build.sh rpm                 # 容器内按目标系统构建 RPM
+./image/build.sh rpm                 # 容器内按目标系统构建 RPM（Go 依赖已 vendored，可离线）
 sudo rpm-ostree install ./output/bazzite-sv1-tweaks-1.0.0-*.rpm
 sudo systemctl reboot
 ```
