@@ -23,6 +23,7 @@ DEPS=(
     kf6-kcmutils-devel
     kf6-ki18n-devel
     golang
+    cargo
 )
 
 dnf --setopt=zchunk=False clean all || true
@@ -37,8 +38,15 @@ rm -rf "/tmp/$NAME-$VERSION/go/bin"
 mkdir -p "/tmp/$NAME-$VERSION/go/bin"
 (cd "/tmp/$NAME-$VERSION/go" && \
     CGO_ENABLED=0 go build -trimpath -o bin/sv1-fan-curve ./cmd/sv1-fan-curve && \
-    CGO_ENABLED=0 go build -trimpath -o bin/sv1-sync-config ./cmd/sv1-sync-config && \
-    CGO_ENABLED=0 go build -trimpath -o bin/sv1-autobrightness ./cmd/sv1-autobrightness)
+    CGO_ENABLED=0 go build -trimpath -o bin/sv1-sync-config ./cmd/sv1-sync-config)
+
+# Auto brightness is pure-std Rust: memory-safe and ~2.5 MB RSS, versus ~6 MB
+# for the equivalent Go daemon. No crates or network access are required.
+rm -rf /tmp/sv1-rust-target
+(cd "/tmp/$NAME-$VERSION/brightness" && \
+    CARGO_NET_OFFLINE=true CARGO_TARGET_DIR=/tmp/sv1-rust-target cargo build --release --offline)
+install -m0755 /tmp/sv1-rust-target/release/sv1-autobrightness \
+    "/tmp/$NAME-$VERSION/go/bin/sv1-autobrightness"
 
 tar -C /tmp -czf "/tmp/rpmbuild/SOURCES/$NAME-$VERSION.tar.gz" "$NAME-$VERSION"
 

@@ -3,3 +3,4 @@ output/
 kcm-build/
 *.rpm
 go/bin/
+brightness/target/
