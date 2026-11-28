@@ -123,8 +123,8 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
     *suppress_shift = false;
     *unicode = false;
     switch (code) {
-    /* Zenkaku/Hankaku: pass through as the real Japanese full/half-width key */
-    case KEY_ZENKAKUHANKAKU: *out = KEY_ZENKAKUHANKAKU; return true;
+    /* Zenkaku/Hankaku: toggle the input method (Ctrl+Space, the portable binding) */
+    case KEY_ZENKAKUHANKAKU: *out = KEY_SPACE; *need_ctrl = true; return true;
     case KEY_2: if (shift) { *out = KEY_APOSTROPHE; *need_shift = true; } else *out = KEY_2; return true;
     case KEY_6: if (shift) { *out = KEY_7; *need_shift = true; } else *out = KEY_6; return true;
     case KEY_7: if (shift) *out = KEY_APOSTROPHE; else *out = KEY_7; return true;
