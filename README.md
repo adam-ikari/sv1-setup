@@ -12,7 +12,7 @@
 - **自研运行时（Rust）**：风扇曲线、配置同步、键盘映射代理与开关、电源状态与 logind 镜像全部改为 Rust；`Cargo.lock` 固定依赖版本，容器内构建。上游 `wheelpad-go` 与 `panafanpwr` 保持原样。
 - **电源管理**：上游 [panafanpwr](https://sr.ht/~szern/panafanpwr/) v0.4（GPL-3.0-or-later，源码 vendored 在 `power/panafanpwr/`，见 `NOTICE.md`）通过 `acpi_call` 写 EC，按 KDE/tuned-ppd 的电源配置切换 `perf`/`eco` 与风扇曲线。`acpi_call` 每次开机按当前内核从 `power/acpi_call-src/` 重编译，不产生内核版本相关的构建产物。
 
-早期自带的 C 代理守护进程已从包中移除；`udev/70-sv1-touchpad.rules` 只保留给 wheelpad-go 读真实触摸板的 uaccess 权限。
+EasyEffects 与 authFace 也属于 SV1-setup 这一层的交付范围：EasyEffects 由本 RPM 声明为依赖，authFace 的 PAM、模型与用户数据与本层一起验证。
 
 ## 安装到系统分层
 
