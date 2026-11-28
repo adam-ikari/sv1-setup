@@ -90,8 +90,7 @@ ln -s ../sv1-config-sync.path %{buildroot}%{sv1_userunitdir}/default.target.want
 install -D -p -m0755 power/sv1-acpi-call %{buildroot}%{_bindir}/sv1-acpi-call
 install -d %{buildroot}%{_datadir}/sv1-acpi-call
 cp -a power/acpi_call-src %{buildroot}%{_datadir}/sv1-acpi-call/src
-install -D -p -m0644 power/sv1-acpi-call.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
-%{sv1_unitdir}/sv1-acpi-call.service
+install -D -p -m0644 power/sv1-acpi-call.service %{buildroot}%{sv1_unitdir}/sv1-acpi-call.service
 install -D -p -m0644 power/panafanpwrd-ppd.service.d/override.conf \
     %{buildroot}%{sv1_unitdir}/panafanpwrd-ppd.service.d/override.conf
 install -d %{buildroot}%{sv1_unitdir}/multi-user.target.wants
@@ -131,6 +130,7 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{_bindir}/sv1-fan-curve
 %config(noreplace) %{_sysconfdir}/sv1-fan-curve.conf
 %{sv1_unitdir}/sv1-fan-curve.service
+%{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
 %{_libexecdir}/sv1-wheelpad-go
 %config(noreplace) %{_sysconfdir}/wheelpad/config.toml
 %{sv1_userunitdir}/sv1-touchpad.service
