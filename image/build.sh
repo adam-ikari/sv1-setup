@@ -25,7 +25,7 @@ case "$MODE" in
         mkdir -p "$OUT"
         echo "Building RPM against $BASE_IMAGE, output: $OUT"
         podman run --rm \
-            -v "$ROOT:/src:z" -v "$OUT:/out:z" \
+            -v "$ROOT:/src:z" -v "$OUT:/out:z" -v "$ROOT/.cache:/build-cache:z" \
             "$BASE_IMAGE" \
             /src/packaging/build-rpm-in-container.sh /src /out
         echo

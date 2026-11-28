@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        24%{?dist}
+Release:        25%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -230,6 +230,9 @@ done
 exit 0
 
 %changelog
+* Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-25
+- Use a local build cache for the pinned face recognition model
+
 * Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-24
 - Stage face detector model locally so builds do not depend on raw.githubusercontent
 

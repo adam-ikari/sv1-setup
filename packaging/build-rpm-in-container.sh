@@ -60,11 +60,18 @@ for bin in face-auth face-enroll; do
 done
 
 AF_MODELS="/tmp/$NAME-$VERSION/authface/models"
-curl -fsSL --retry 5 --retry-delay 2 --connect-timeout 20 \
-    -o /tmp/sv1-buffalo_sc.zip \
-    https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_sc.zip
-unzip -oq /tmp/sv1-buffalo_sc.zip w600k_mbf.onnx -d "$AF_MODELS"
-echo "9cc6e4a75f0e2bf0b1aed94578f144d15175f357bdc05e815e5c4a02b319eb4f  $AF_MODELS/w600k_mbf.onnx" | sha256sum -c -
+BIG_MODEL_CACHE="/build-cache/models/w600k_mbf.onnx"
+BIG_MODEL="$AF_MODELS/w600k_mbf.onnx"
+if [ ! -f "$BIG_MODEL_CACHE" ]; then
+    mkdir -p "$(dirname "$BIG_MODEL_CACHE")"
+    curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 20 \
+        -o /tmp/sv1-buffalo_sc.zip \
+        https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_sc.zip
+    unzip -oq /tmp/sv1-buffalo_sc.zip w600k_mbf.onnx -d "$(dirname "$BIG_MODEL_CACHE")"
+    rm -f /tmp/sv1-buffalo_sc.zip
+fi
+echo "9cc6e4a75f0e2bf0b1aed94578f144d15175f357bdc05e815e5c4a02b319eb4f  $BIG_MODEL_CACHE" | sha256sum -c -
+cp "$BIG_MODEL_CACHE" "$BIG_MODEL"
 DETECTOR="$AF_MODELS/version-slim-320.onnx"
 if [ ! -f "$DETECTOR" ]; then
     curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 20 \
