@@ -65,10 +65,13 @@ curl -fsSL --retry 5 --retry-delay 2 --connect-timeout 20 \
     https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_sc.zip
 unzip -oq /tmp/sv1-buffalo_sc.zip w600k_mbf.onnx -d "$AF_MODELS"
 echo "9cc6e4a75f0e2bf0b1aed94578f144d15175f357bdc05e815e5c4a02b319eb4f  $AF_MODELS/w600k_mbf.onnx" | sha256sum -c -
-curl -fsSL --retry 5 --retry-delay 2 --connect-timeout 20 \
-    -o "$AF_MODELS/version-slim-320.onnx" \
-    https://raw.githubusercontent.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB/0f9ca4a9fc80170fd505168fd1132b837141f7df/models/onnx/version-slim-320.onnx
-echo "e9adbd0f920ddcce9368434c4d34d72520dc0c19b526fd44b4ef49bde2c3b1a8  $AF_MODELS/version-slim-320.onnx" | sha256sum -c -
+DETECTOR="$AF_MODELS/version-slim-320.onnx"
+if [ ! -f "$DETECTOR" ]; then
+    curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 20 \
+        -o "$DETECTOR" \
+        https://raw.githubusercontent.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB/0f9ca4a9fc80170fd505168fd1132b837141f7df/models/onnx/version-slim-320.onnx
+fi
+echo "e9adbd0f920ddcce9368434c4d34d72520dc0c19b526fd44b4ef49bde2c3b1a8  $DETECTOR" | sha256sum -c -
 
 tar -C /tmp -czf "/tmp/rpmbuild/SOURCES/$NAME-$VERSION.tar.gz" "$NAME-$VERSION"
 

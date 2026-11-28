@@ -7,4 +7,4 @@ runtime/target/
 runtime/bin/
 authface/target/
 authface/bin/
-authface/models/
+authface/models/w600k_mbf.onnx
