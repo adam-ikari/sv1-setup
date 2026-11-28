@@ -45,6 +45,16 @@ sudo systemctl reboot
 - 系统升级若重置了 `/usr/local/bin`，运行 `./power/install-power-state.sh` 恢复裁决脚本。该脚本也会重新设置 SELinux 规则：`/var/lib/sv1-acpi-call/*.ko` 必须是 `modules_object_t`（否则 systemd 服务加载模块会被 AVC 拒绝），`loader.sh` 必须是 `bin_t`。
 - 盒盖/电源键唤醒在 `/etc/bazzite-power/wakeup-allowlist`（`PNP0C0D`、`PNP0C0C`），不会被 Bazzite 的 `limit-wakeup-sources.service` 误禁。
 
+## 三档电源语义（SV1）
+
+| 档位 | CPU (EPP) | 封装功耗 | 风扇 |
+| --- | --- | --- | --- |
+| 平衡（游戏/日常） | `balance_power`（适度限频，把功耗让给核显） | 解锁 28W | 固定 10% 最低转速，不停转 |
+| 性能（开发） | `performance`（全开） | 解锁 28W | 固件曲线 |
+| 省电 | `power` | eco ~10W | 静音曲线 |
+
+平衡档通过自定义 tuned 配置 `tuned/sv1-balanced-gaming` 实现（系统设置里仍显示「平衡」）。新装/升级后运行 `./tuned/install.sh` 安装该映射与配置。
+
 ## 风扇噪音校准
 
 一次性用内置麦克风测量各档转速的噪音，给出建议上限（不会持续监听）：
