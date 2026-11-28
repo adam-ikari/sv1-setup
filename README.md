@@ -18,7 +18,7 @@
 ```bash
 cd ~/project/sv1-setup
 ./image/build.sh rpm                 # 容器内按目标系统构建 RPM
-sudo rpm-ostree install ./output/sv1-touchpad-1.0.0-12*.rpm
+sudo rpm-ostree install ./output/bazzite-sv1-tweaks-1.0.0-*.rpm
 sudo systemctl reboot
 ```
 
@@ -86,7 +86,7 @@ make -C daemon check                    # 纯软件自测
 ## 回滚
 
 ```bash
-sudo rpm-ostree uninstall sv1-touchpad && sudo systemctl reboot
+sudo rpm-ostree uninstall bazzite-sv1-tweaks && sudo systemctl reboot
 ```
 
 ## 许可证

@@ -30,7 +30,7 @@ dnf --setopt=zchunk=False --disablerepo=fedora-cisco-openh264 install -y --setop
 rm -rf /tmp/rpmbuild "/tmp/$NAME-$VERSION"
 mkdir -p /tmp/rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 cp -a "$SRC" "/tmp/$NAME-$VERSION"
-tar -C /tmp -czf "/tmp/rpmbuild/SOURCES/sv1-touchpad-$VERSION.tar.gz" "sv1-touchpad-$VERSION"
+tar -C /tmp -czf "/tmp/rpmbuild/SOURCES/$NAME-$VERSION.tar.gz" "$NAME-$VERSION"
 
 rpmbuild -bb --define "_topdir /tmp/rpmbuild" "$SRC/packaging/bazzite-sv1-tweaks.spec"
 
