@@ -93,6 +93,7 @@ static int create_uinput(const unsigned long *ev, const unsigned long *key,
         if (ev[t / BITS_PER_LONG] & (1UL << (t % BITS_PER_LONG))) ioctl(fd, UI_SET_EVBIT, t);
     for (int c = 0; c < KEY_CNT; c++)
         if (key[c / BITS_PER_LONG] & (1UL << (c % BITS_PER_LONG))) ioctl(fd, UI_SET_KEYBIT, c);
+    ioctl(fd, UI_SET_KEYBIT, KEY_VOICECOMMAND); /* not advertised by the real JIS keyboard */
     for (int c = 0; c < ABS_CNT; c++) {
         if (!(abs[c / BITS_PER_LONG] & (1UL << (c % BITS_PER_LONG)))) continue;
         struct uinput_abs_setup s = {0};
@@ -136,6 +137,7 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
     case KEY_YEN: *unicode = true; return true;                            /* ¥ U+00A5 */
     case KEY_MUHENKAN: *out = KEY_PAGEUP; return true;                     /* 無変換 */
     case KEY_HENKAN: *out = KEY_PAGEDOWN; return true;                     /* 変換 */
+    case KEY_KATAKANAHIRAGANA: *out = KEY_VOICECOMMAND; return true;       /* かな -> voice input */
     case KEY_RO: *out = KEY_BACKSLASH; return true;                        /* backslash */
     case KEY_LEFTBRACE: if (shift) { *out = KEY_GRAVE; *suppress_shift = true; }
                         else { *out = KEY_2; *need_shift = true; } return true; // @ `
