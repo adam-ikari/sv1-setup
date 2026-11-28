@@ -58,7 +58,9 @@ sv1-fan-calibrate --measure  # 在本机重新测量（安静环境）
 
 ## 温度→转速曲线
 
-`sv1-fan-curve.service` 每 5 秒读取 coretemp 温度，按 `/etc/sv1-fan-curve.conf` 的点位调用 `panafanpwr fan-speed`，并带 2°C 回差防止来回跳变；上限 90%（内置测量噪音阈值内）。停用：`sudo systemctl disable --now sv1-fan-curve.service`。
+默认使用 **固件静音曲线**：平衡模式 = `eco` 功耗 + `quiet` 风扇曲线，空闲时风扇停转，负载时固件自动控制，且睡眠唤醒后自动恢复。这是最安静且温度安全的方案（同功耗下 `quiet` 比 `cool` 约高 10°C，但在 eco ~10W 限制下约 60°C）。
+
+`sv1-fan-curve.service` 是可选的自定义温度曲线（默认不启用）。如需自己控制：`sudo systemctl enable --now sv1-fan-curve.service`，配置在 `/etc/sv1-fan-curve.conf`。手动转速 ≤2% 会被 EC 忽略并视为「交回自动曲线」，所以最低有效转速请设 ≥10%。
 
 ## 常用命令
 

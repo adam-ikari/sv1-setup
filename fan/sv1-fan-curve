@@ -1,32 +1,51 @@
 #!/usr/bin/env bash
-# Apply a temperature -> fan-speed curve through panafanpwr's runtime socket.
-# Only the fan override is touched; KDE layouts, power profiles and EC power
-# modes remain under panafanpwr's control.
+# Drive the fan by both CPU and chassis skin sensors. The effective value is
+# max(skin, cpu-15) so a warm palmrest raises the fan before the CPU gets hot;
+# CPU >= 90°C always forces full speed.
 set -u
 CONF=/etc/sv1-fan-curve.conf
 [ -r "$CONF" ] || exit 1
 # shellcheck source=/dev/null
 source "$CONF"
 
-temp_file=$(ls /sys/devices/platform/coretemp.0/hwmon/hwmon*/temp1_input 2>/dev/null | head -1)
-[ -n "$temp_file" ] || exit 1
+cpu_file=$(ls /sys/devices/platform/coretemp.0/hwmon/hwmon*/temp1_input 2>/dev/null | head -1)
+
+read_temp() {
+    local f=$1 v
+    [ -r "$f" ] || return 0
+    v=$(cat "$f" 2>/dev/null) || return 0
+    printf '%s' "$((v / 1000))"
+}
 
 last_speed=-1
-last_temp=-999
+last_t=-999
 while true; do
-    t=$(( $(cat "$temp_file") / 1000 ))
-    speed=0
+    cpu=$(read_temp "$cpu_file"); cpu=${cpu:-0}
+    skin=0
+    for z in /sys/class/thermal/thermal_zone*; do
+        case "$(cat "$z/type" 2>/dev/null)" in
+            acpitz|SEN1|SEN2|SEN3|SEN4|SEN6)
+                v=$(read_temp "$z/temp"); v=${v:-0}
+                [ "$v" -gt "$skin" ] && skin=$v
+                ;;
+        esac
+    done
+
+    t=$((skin > cpu - 15 ? skin : cpu - 15))
+    [ "$t" -lt 0 ] && t=0
+    speed=${MIN_SPEED:-15}
     for p in $POINTS; do
         th=${p%%:*}; sp=${p##*:}
-        if [ "$t" -ge "$th" ]; then speed=$sp; fi
+        [ "$t" -ge "$th" ] && speed=$sp
     done
-    [ "$speed" -le "${MAX_SPEED:-90}" ] || speed=${MAX_SPEED:-90}
+    [ "$cpu" -ge 90 ] && speed=100
+    [ "$speed" -le "${MAX_SPEED:-100}" ] || speed=${MAX_SPEED:-100}
 
     if [ "$speed" != "$last_speed" ] && \
-       { [ "$last_speed" -lt 0 ] || [ "$t" -ge $((last_temp + HYST)) ] || [ "$t" -le $((last_temp - HYST)) ]; }; then
+       { [ "$last_speed" -lt 0 ] || [ "$t" -ge $((last_t + HYST)) ] || [ "$t" -le $((last_t - HYST)) ]; }; then
         panafanpwr fan-speed "$speed" >/dev/null 2>&1 || true
         last_speed=$speed
-        last_temp=$t
+        last_t=$t
     fi
     sleep "$POLL"
 done

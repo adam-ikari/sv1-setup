@@ -4,7 +4,7 @@
 
 Name:           sv1-touchpad
 Version:        1.0.0
-Release:        18%{?dist}
+Release:        19%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -75,8 +75,6 @@ install -D -p -m0755 fan/noise-calibrate.sh %{buildroot}%{_bindir}/sv1-fan-calib
 install -D -p -m0755 fan/sv1-fan-curve %{buildroot}%{_bindir}/sv1-fan-curve
 install -D -p -m0644 fan/sv1-fan-curve.conf %{buildroot}%{_sysconfdir}/sv1-fan-curve.conf
 install -D -p -m0644 fan/sv1-fan-curve.service %{buildroot}%{sv1_unitdir}/sv1-fan-curve.service
-install -d %{buildroot}%{sv1_unitdir}/multi-user.target.wants
-ln -s ../sv1-fan-curve.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
 install -D -p -m0644 wheelpad/config.toml %{buildroot}%{_sysconfdir}/wheelpad/config.toml
 
 for u in wheelpad.service sv1-config-sync.service sv1-config-sync.path; do
@@ -131,7 +129,6 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{_bindir}/sv1-fan-curve
 %config(noreplace) %{_sysconfdir}/sv1-fan-curve.conf
 %{sv1_unitdir}/sv1-fan-curve.service
-%{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
 %{_libexecdir}/sv1-wheelpad-go
 %config(noreplace) %{_sysconfdir}/wheelpad/config.toml
 %{sv1_userunitdir}/sv1-touchpad.service
@@ -163,6 +160,8 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %changelog
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-19
+- Default to firmware silent fan curve; custom curve is opt-in
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-18
 - Add temperature-to-fan-speed curve service
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-17
