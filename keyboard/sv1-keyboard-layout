@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
 # Applied by the SYSTEM unit sv1-keyboard-apply.service (root) when the user
-# settings bridge writes /tmp/sv1-jp106-flag. Matches "evdev:atkbd" only, so
-# USB/Bluetooth keyboards and KDE's own layout settings are never touched.
+# settings bridge writes /tmp/sv1-jp106-flag. Controls the evdev remapper,
+# which only grabs the internal AT keyboard; KDE layouts and USB/Bluetooth
+# keyboards are never touched.
 set -euo pipefail
 FLAG=/tmp/sv1-jp106-flag
 [ -r "$FLAG" ] || exit 0
 V=$(tr -d '[:space:]' < "$FLAG")
 [ "$V" = true ] || V=false
 
-HWDB=/etc/udev/hwdb.d/99-sv1-jp106.hwdb
-if [ "$V" = true ]; then
-    cat > "$HWDB" <<'HWDB_EOF'
-# SV1 internal keyboard (AT/i8042) only.
-evdev:atkbd:dmi:*
- KEYBOARD_KEY_7d=102nd
- KEYBOARD_KEY_73=backslash
-HWDB_EOF
-    restorecon -F "$HWDB" 2>/dev/null || true
-else
-    rm -f "$HWDB"
-fi
+# The old hwdb hack rewrote keycodes before the remapper saw them; remove it.
+rm -f /etc/udev/hwdb.d/99-sv1-jp106.hwdb
 systemd-hwdb update
-udevadm trigger --sysname-match=event2 2>/dev/null || true
+
+if [ "$V" = true ]; then
+    systemctl unmask jp106-remap.service
+    systemctl enable jp106-remap.service
+    systemctl restart jp106-remap.service
+else
+    # The service is enabled by the RPM layer, so mask it to make the toggle
+    # survive reboots (a plain `disable` cannot remove the layer's symlink).
+    systemctl stop jp106-remap.service
+    systemctl mask jp106-remap.service
+fi

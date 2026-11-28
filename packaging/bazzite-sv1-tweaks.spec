@@ -66,6 +66,8 @@ install -D -p -m0644 udev/70-sv1-touchpad.rules %{buildroot}%{sv1_udevrulesdir}/
 install -D -p -m0755 wheelpad/bin/wheelpad-go %{buildroot}%{_libexecdir}/sv1-wheelpad-go
 install -D -p -m0755 wheelpad/sv1-wheelpad %{buildroot}%{_bindir}/sv1-wheelpad
 install -D -p -m0755 keyboard/sv1-keyboard-layout %{buildroot}%{_bindir}/sv1-keyboard-layout
+install -D -p -m0755 keyboard/jp106-remap.bin %{buildroot}%{_libexecdir}/sv1-jp106-remap
+install -D -p -m0644 keyboard/jp106-remap.service %{buildroot}%{sv1_unitdir}/jp106-remap.service
 install -D -p -m0644 keyboard/sv1-keyboard-apply.service %{buildroot}%{sv1_unitdir}/sv1-keyboard-apply.service
 install -D -p -m0644 keyboard/sv1-keyboard-apply.path %{buildroot}%{sv1_unitdir}/sv1-keyboard-apply.path
 install -d %{buildroot}%{sv1_unitdir}/paths.target.wants
@@ -96,6 +98,7 @@ install -D -p -m0644 power/panafanpwrd-ppd.service.d/override.conf \
 install -d %{buildroot}%{sv1_unitdir}/multi-user.target.wants
 ln -s ../sv1-acpi-call.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-acpi-call.service
 ln -s ../sv1-fan-curve.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
+ln -s ../jp106-remap.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/jp106-remap.service
 
 install -d %{buildroot}%{_libexecdir}/sv1-power
 install -m0644 power/panafanpwr/src/*.py %{buildroot}%{_libexecdir}/sv1-power/
@@ -122,6 +125,9 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %doc README.md
 %{_bindir}/sv1-wheelpad
 %{_bindir}/sv1-keyboard-layout
+%{_libexecdir}/sv1-jp106-remap
+%{sv1_unitdir}/jp106-remap.service
+%{sv1_unitdir}/multi-user.target.wants/jp106-remap.service
 %{sv1_unitdir}/sv1-keyboard-apply.service
 %{sv1_unitdir}/sv1-keyboard-apply.path
 %{sv1_unitdir}/paths.target.wants/sv1-keyboard-apply.path

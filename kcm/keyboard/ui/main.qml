@@ -17,7 +17,13 @@ KCMUtils.SimpleKCM {
         }
 
         QQC2.Label {
-            text: "只重映射内置键盘的 ¥（→ 反斜杠/竖线键）和 ろ（→ 反斜杠键）；不影响 KDE 键盘布局设置和 USB/蓝牙外接键盘"
+            text: "按日文 106 键帽符号映射内置键盘；不影响 KDE 键盘布局设置，也不影响 USB/蓝牙外接键盘。\n\n"
+                  + "¥ → ¥，Shift+¥ → |\n"
+                  + "\\ → \\，Shift+\\ → _\n"
+                  + "Shift+7 → '，Shift+0 → 0，Shift+- → =\n"
+                  + "半角/全角 → Ctrl+Space（切换输入法）\n"
+                  + "無変換 / 変換 → PageUp / PageDown\n"
+                  + "かな → 语音输入键"
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }
