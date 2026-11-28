@@ -114,14 +114,20 @@ static int create_uinput(const unsigned long *ev, const unsigned long *key,
     return fd;
 }
 
+static int hex_key(int nibble)
+{
+    return nibble < 10 ? KEY_0 + nibble : KEY_A + (nibble - 10);
+}
+
 /* keycap -> US symbol / action. Extra modifiers are injected when needed. */
 static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_ctrl,
-                  bool *suppress_shift, bool *unicode)
+                  bool *suppress_shift, bool *unicode, int *unicode_cp)
 {
     *need_shift = false;
     *need_ctrl = false;
     *suppress_shift = false;
     *unicode = false;
+    *unicode_cp = 0;
     switch (code) {
     /* Physical Zenkaku/Hankaku key reports KEY_GRAVE on this machine;
        Zenkaku/Hankaku (85) is not in its key bitmap. Toggle the input method. */
@@ -137,12 +143,14 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
     case KEY_EQUAL: if (shift) { *out = KEY_GRAVE; *need_shift = true; }
                     else { *out = KEY_6; *need_shift = true; } return true;
     case KEY_YEN: if (shift) { *out = KEY_BACKSLASH; *need_shift = true; } /* | */
-                  else *unicode = true;                                   /* ¥ U+00A5 */
+                  else { *unicode = true; *unicode_cp = 0x00A5; }         /* ¥ */
                   return true;
     case KEY_MUHENKAN: *out = KEY_PAGEUP; return true;                     /* 無変換 */
     case KEY_HENKAN: *out = KEY_PAGEDOWN; return true;                     /* 変換 */
     case KEY_KATAKANAHIRAGANA: *out = KEY_VOICECOMMAND; return true;       /* かな -> voice input */
-    case KEY_RO: *out = KEY_BACKSLASH; return true;                        /* backslash */
+    case KEY_RO: if (shift) { *unicode = true; *unicode_cp = 0xFF0D; }     /* － fullwidth minus */
+                 else *out = KEY_BACKSLASH;                               /* \ */
+                 return true;
     case KEY_LEFTBRACE: if (shift) { *out = KEY_GRAVE; *suppress_shift = true; }
                         else { *out = KEY_2; *need_shift = true; } return true; // @ `
     case KEY_RIGHTBRACE: *out = KEY_LEFTBRACE; return true;                // [ {
@@ -208,14 +216,16 @@ int main(void)
         if (e.type == EV_KEY && (e.code == KEY_LEFTCTRL || e.code == KEY_RIGHTCTRL))
             ctrl = e.value > 0;
 
-        int out;
+        int out, unicode_cp = 0;
         bool need_shift, need_ctrl, suppress_shift, unicode;
-        if (e.type == EV_KEY && remap(e.code, shift, &out, &need_shift, &need_ctrl, &suppress_shift, &unicode)) {
+        if (e.type == EV_KEY && remap(e.code, shift, &out, &need_shift, &need_ctrl, &suppress_shift, &unicode, &unicode_cp)) {
             if (unicode) {
-                /* Ctrl+Shift+U, hex 00A5, Enter -> ¥ (GTK/Qt Unicode input) */
+                /* Ctrl+Shift+U, 4 hex digits, Enter -> Unicode codepoint */
                 if (e.value > 0 && !unicode_active) {
                     struct input_event k = {0};
                     k.type = EV_KEY;
+                    int digits[4];
+                    for (int i = 3; i >= 0; i--) { digits[i] = unicode_cp & 0xF; unicode_cp >>= 4; }
 #define KEYEV(c, v) do { k.code = (c); k.value = (v); evs[n++] = k; } while (0)
 #define TAP(c) do { KEYEV(c, 1); KEYEV(c, 0); } while (0)
                     KEYEV(KEY_LEFTCTRL, 1);
@@ -223,7 +233,8 @@ int main(void)
                     TAP(KEY_U);
                     KEYEV(KEY_LEFTSHIFT, 0);
                     KEYEV(KEY_LEFTCTRL, 0);
-                    TAP(KEY_0); TAP(KEY_0); TAP(KEY_A); TAP(KEY_5); TAP(KEY_ENTER);
+                    for (int i = 0; i < 4; i++) TAP(hex_key(digits[i]));
+                    TAP(KEY_ENTER);
 #undef TAP
 #undef KEYEV
                     unicode_active = true;
