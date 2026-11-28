@@ -149,10 +149,14 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
     case KEY_ZENKAKUHANKAKU: *out = KEY_SPACE; *need_ctrl = true; return true;
     case KEY_2: if (shift) { *out = KEY_APOSTROPHE; *need_shift = true; } else *out = KEY_2; return true;
     case KEY_6: if (shift) { *out = KEY_7; *need_shift = true; } else *out = KEY_6; return true;
-    case KEY_7: if (shift) *out = KEY_APOSTROPHE; else *out = KEY_7; return true;
+    case KEY_7: if (shift) { *out = KEY_APOSTROPHE; *suppress_shift = true; }  /* ' */
+                else *out = KEY_7;
+                return true;
     case KEY_8: if (shift) { *out = KEY_9; *need_shift = true; } else *out = KEY_8; return true;
     case KEY_9: if (shift) { *out = KEY_0; *need_shift = true; } else *out = KEY_9; return true;
-    case KEY_0: if (shift) { *out = KEY_GRAVE; *need_shift = true; } else *out = KEY_0; return true;
+    case KEY_0: *out = KEY_0;                       /* no shifted symbol on the keycap */
+                if (shift) *suppress_shift = true;
+                return true;
     case KEY_MINUS: if (shift) { *out = KEY_EQUAL; *suppress_shift = true; } /* = */
                     else *out = KEY_MINUS;
                     return true;                                            /* - */
