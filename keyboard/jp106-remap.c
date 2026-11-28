@@ -119,6 +119,20 @@ static int hex_key(int nibble)
     return nibble < 10 ? KEY_0 + nibble : KEY_A + (nibble - 10);
 }
 
+/* Emit one key event with its own SYN so the compositor sees modifier state
+   changes in order. GTK/Qt need Ctrl held while U is pressed. */
+static void emit_key(int code, int value)
+{
+    struct input_event k = {0};
+    k.type = EV_KEY; k.code = code; k.value = value;
+    if (write(ui_fd, &k, sizeof(k)) < 0) return;
+    struct input_event syn = {0};
+    syn.type = EV_SYN; syn.code = SYN_REPORT;
+    if (write(ui_fd, &syn, sizeof(syn)) < 0) return;
+    usleep(20000);
+}
+static void tap_key(int code) { emit_key(code, 1); emit_key(code, 0); }
+
 /* keycap -> US symbol / action. Extra modifiers are injected when needed. */
 static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_ctrl,
                   bool *suppress_shift, bool *unicode, int *unicode_cp)
@@ -148,7 +162,7 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
     case KEY_MUHENKAN: *out = KEY_PAGEUP; return true;                     /* 無変換 */
     case KEY_HENKAN: *out = KEY_PAGEDOWN; return true;                     /* 変換 */
     case KEY_KATAKANAHIRAGANA: *out = KEY_VOICECOMMAND; return true;       /* かな -> voice input */
-    case KEY_RO: if (shift) { *unicode = true; *unicode_cp = 0xFF0D; }     /* － fullwidth minus */
+    case KEY_RO: if (shift) { *out = KEY_MINUS; *need_shift = true; }      /* _ */
                  else *out = KEY_BACKSLASH;                               /* \ */
                  return true;
     case KEY_LEFTBRACE: if (shift) { *out = KEY_GRAVE; *suppress_shift = true; }
@@ -222,21 +236,16 @@ int main(void)
             if (unicode) {
                 /* Ctrl+Shift+U, 4 hex digits, Enter -> Unicode codepoint */
                 if (e.value > 0 && !unicode_active) {
-                    struct input_event k = {0};
-                    k.type = EV_KEY;
                     int digits[4];
                     for (int i = 3; i >= 0; i--) { digits[i] = unicode_cp & 0xF; unicode_cp >>= 4; }
-#define KEYEV(c, v) do { k.code = (c); k.value = (v); evs[n++] = k; } while (0)
-#define TAP(c) do { KEYEV(c, 1); KEYEV(c, 0); } while (0)
-                    KEYEV(KEY_LEFTCTRL, 1);
-                    KEYEV(KEY_LEFTSHIFT, 1);
-                    TAP(KEY_U);
-                    KEYEV(KEY_LEFTSHIFT, 0);
-                    KEYEV(KEY_LEFTCTRL, 0);
-                    for (int i = 0; i < 4; i++) TAP(hex_key(digits[i]));
-                    TAP(KEY_ENTER);
-#undef TAP
-#undef KEYEV
+                    emit_key(KEY_LEFTCTRL, 1);
+                    emit_key(KEY_LEFTSHIFT, 1);
+                    tap_key(KEY_U);
+                    emit_key(KEY_LEFTSHIFT, 0);
+                    emit_key(KEY_LEFTCTRL, 0);
+                    usleep(40000);
+                    for (int i = 0; i < 4; i++) tap_key(hex_key(digits[i]));
+                    tap_key(KEY_ENTER);
                     unicode_active = true;
                 } else if (e.value == 0) {
                     unicode_active = false;
