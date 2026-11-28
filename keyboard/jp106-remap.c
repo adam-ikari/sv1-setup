@@ -300,18 +300,21 @@ int main(void)
                         s.type = EV_KEY; s.code = KEY_LEFTCTRL; s.value = 0;
                         evs[n++] = s;
                     }
-                    if (suppressed_left) {
+                    /* Restore Shift only if it is still physically held;
+                       otherwise a Shift released before this key would get
+                       stuck down on the virtual keyboard. */
+                    if (suppressed_left && shift_left) {
                         struct input_event s = {0};
                         s.type = EV_KEY; s.code = KEY_LEFTSHIFT; s.value = 1;
                         evs[n++] = s;
-                        suppressed_left = false;
                     }
-                    if (suppressed_right) {
+                    suppressed_left = false;
+                    if (suppressed_right && shift_right) {
                         struct input_event s = {0};
                         s.type = EV_KEY; s.code = KEY_RIGHTSHIFT; s.value = 1;
                         evs[n++] = s;
-                        suppressed_right = false;
                     }
+                    suppressed_right = false;
                     injected = false; inj_shift = false; inj_ctrl = false;
                     injected_code = -1;
                 }
