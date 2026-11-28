@@ -25,6 +25,8 @@ DEPS=(
     gcc-c++
     cargo
     rust
+    unzip
+    curl
 )
 
 dnf --setopt=zchunk=False clean all || true
@@ -44,6 +46,29 @@ for bin in sv1-fan-curve sv1-sync-config jp106-remap sv1-keyboard-layout \
     install -m0755 "/tmp/sv1-rust-target/release/$bin" \
         "/tmp/$NAME-$VERSION/runtime/bin/$bin"
 done
+
+# authFace (same system layer): build the binaries here and fetch the pinned
+# ONNX models with checksum verification, so no large ELF/model blobs live in
+# git. The install time never compiles anything.
+rm -rf /tmp/sv1-authface-target
+mkdir -p "/tmp/$NAME-$VERSION/authface/bin" "/tmp/$NAME-$VERSION/authface/models"
+(cd "/tmp/$NAME-$VERSION/authface" && \
+    CARGO_TARGET_DIR=/tmp/sv1-authface-target cargo build --release --locked -p face-auth -p face-enroll)
+for bin in face-auth face-enroll; do
+    install -m0755 "/tmp/sv1-authface-target/release/$bin" \
+        "/tmp/$NAME-$VERSION/authface/bin/$bin"
+done
+
+AF_MODELS="/tmp/$NAME-$VERSION/authface/models"
+curl -fsSL --retry 5 --retry-delay 2 --connect-timeout 20 \
+    -o /tmp/sv1-buffalo_sc.zip \
+    https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_sc.zip
+unzip -oq /tmp/sv1-buffalo_sc.zip w600k_mbf.onnx -d "$AF_MODELS"
+echo "9cc6e4a75f0e2bf0b1aed94578f144d15175f357bdc05e815e5c4a02b319eb4f  $AF_MODELS/w600k_mbf.onnx" | sha256sum -c -
+curl -fsSL --retry 5 --retry-delay 2 --connect-timeout 20 \
+    -o "$AF_MODELS/version-slim-320.onnx" \
+    https://raw.githubusercontent.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB/0f9ca4a9fc80170fd505168fd1132b837141f7df/models/onnx/version-slim-320.onnx
+echo "e9adbd0f920ddcce9368434c4d34d72520dc0c19b526fd44b4ef49bde2c3b1a8  $AF_MODELS/version-slim-320.onnx" | sha256sum -c -
 
 tar -C /tmp -czf "/tmp/rpmbuild/SOURCES/$NAME-$VERSION.tar.gz" "$NAME-$VERSION"
 

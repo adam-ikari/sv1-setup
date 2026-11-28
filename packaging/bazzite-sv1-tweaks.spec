@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        22%{?dist}
+Release:        23%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -83,6 +83,15 @@ install -D -p -m0644 fan/sv1-fan-curve.conf %{buildroot}%{_sysconfdir}/sv1-fan-c
 install -D -p -m0644 fan/sv1-fan-curve.service %{buildroot}%{sv1_unitdir}/sv1-fan-curve.service
 install -D -p -m0644 wheelpad/config.toml %{buildroot}%{_sysconfdir}/wheelpad/config.toml
 
+# authFace (same layer): binaries and pinned models are built/downloaded in
+# the container; user face templates in /var/lib/face-auth are never touched.
+install -D -p -m0755 authface/bin/face-auth %{buildroot}/usr/local/bin/face-auth
+install -D -p -m0755 authface/bin/face-enroll %{buildroot}/usr/local/bin/face-enroll
+install -D -p -m0644 authface/config/face-auth.toml.example %{buildroot}%{_sysconfdir}/face-auth.toml
+install -D -p -m0644 authface/models/w600k_mbf.onnx %{buildroot}/usr/local/share/face-auth/w600k_mbf.onnx
+install -D -p -m0644 authface/models/version-slim-320.onnx %{buildroot}/usr/local/share/face-auth/version-slim-320.onnx
+install -D -p -m0644 authface/selinux/face-auth.te %{buildroot}/usr/local/share/face-auth/selinux/face_auth.te
+
 # Rust power-state helpers keep the /usr/local paths used by Bazzite's
 # udev/acpid/service integration.
 install -D -p -m0755 runtime/bin/bazzite-power-state %{buildroot}/usr/local/bin/bazzite-power-state
@@ -98,6 +107,12 @@ install -D -p -m0644 audio/sv1-easyeffects.service \
 install -d %{buildroot}%{sv1_userunitdir}/default.target.wants
 ln -s ../sv1-easyeffects.service \
     %{buildroot}%{sv1_userunitdir}/default.target.wants/sv1-easyeffects.service
+/usr/local/bin/face-auth
+/usr/local/bin/face-enroll
+%config(noreplace) %{_sysconfdir}/face-auth.toml
+/usr/local/share/face-auth/w600k_mbf.onnx
+/usr/local/share/face-auth/version-slim-320.onnx
+/usr/local/share/face-auth/selinux/face_auth.te
 
 for u in wheelpad.service sv1-config-sync.service sv1-config-sync.path; do
     install -D -p -m0644 wheelpad/$u %{buildroot}%{sv1_userunitdir}/$u
@@ -195,7 +210,29 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sockets.target.wants/panafanpwrd.socket
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
+%post
+# Idempotent PAM integration, matching authFace's deployment semantics.
+for service in sudo kde; do
+    conf="/etc/pam.d/$service"
+    [ -f "$conf" ] || continue
+    if ! grep -q 'pam_exec\.so.*face-auth' "$conf"; then
+        cp -a "$conf" "$conf.face-auth.bak" 2>/dev/null || true
+        sed -i '/^#.*PAM-1.0/a auth       sufficient  pam_exec.so quiet /usr/local/bin/face-auth' "$conf"
+    fi
+done
+exit 0
+
+%postun
+for service in sudo kde; do
+    conf="/etc/pam.d/$service"
+    [ -f "$conf" ] && sed -i '/pam_exec\.so.*face-auth/d' "$conf"
+done
+exit 0
+
 %changelog
+* Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-23
+- Include authFace binaries and pinned models in the same system layer
+
 * Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-22
 - Move audio and power file list entries into %files section
 

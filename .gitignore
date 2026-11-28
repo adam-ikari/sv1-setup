@@ -5,3 +5,6 @@ kcm-build/
 go/bin/
 runtime/target/
 runtime/bin/
+authface/target/
+authface/bin/
+authface/models/
