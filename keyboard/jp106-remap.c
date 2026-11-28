@@ -114,11 +114,6 @@ static int create_uinput(const unsigned long *ev, const unsigned long *key,
     return fd;
 }
 
-static int hex_key(int nibble)
-{
-    return nibble < 10 ? KEY_0 + nibble : KEY_A + (nibble - 10);
-}
-
 /* Emit one key event with its own SYN so the compositor sees modifier state
    changes in order. GTK/Qt need Ctrl held while U is pressed. */
 static void emit_key(int code, int value)
@@ -131,7 +126,32 @@ static void emit_key(int code, int value)
     if (write(ui_fd, &syn, sizeof(syn)) < 0) return;
     usleep(20000);
 }
-static void tap_key(int code) { emit_key(code, 1); emit_key(code, 0); }
+/* Ctrl+Shift+U Unicode input is not handled by every toolkit. Paste the
+   character through the Wayland clipboard + Ctrl+V instead, which works in
+   GTK/Qt/terminals alike. The remapper runs as root, so run wl-copy as the
+   logged-in user in their session. */
+static void paste_yen(void)
+{
+    pid_t pid = fork();
+    if (pid == 0) {
+        int dn = open("/dev/null", O_WRONLY);
+        if (dn >= 0) {
+            dup2(dn, STDIN_FILENO);
+            dup2(dn, STDOUT_FILENO);
+            dup2(dn, STDERR_FILENO);
+        }
+        execl("/bin/sh", "sh", "-c",
+              "printf '%s' '¥' | /usr/bin/runuser -u chenzhaodi -- env "
+              "XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 "
+              "wl-copy --trim-newline", (char *)NULL);
+        _exit(0);
+    }
+    usleep(150000); /* let wl-copy own the selection before pasting */
+    emit_key(KEY_LEFTCTRL, 1);
+    emit_key(KEY_V, 1);
+    emit_key(KEY_V, 0);
+    emit_key(KEY_LEFTCTRL, 0);
+}
 
 /* keycap -> US symbol / action. Extra modifiers are injected when needed. */
 static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_ctrl,
@@ -186,6 +206,7 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
 
 int main(void)
 {
+    signal(SIGCHLD, SIG_IGN);
     char path[PATH_MAX];
     if (!find_internal(path, sizeof(path))) {
         fprintf(stderr, "jp106-remap: internal keyboard not found\n");
@@ -242,16 +263,7 @@ int main(void)
             if (unicode) {
                 /* Ctrl+Shift+U, 4 hex digits, Enter -> Unicode codepoint */
                 if (e.value > 0 && !unicode_active) {
-                    int digits[4];
-                    for (int i = 3; i >= 0; i--) { digits[i] = unicode_cp & 0xF; unicode_cp >>= 4; }
-                    emit_key(KEY_LEFTCTRL, 1);
-                    emit_key(KEY_LEFTSHIFT, 1);
-                    tap_key(KEY_U);
-                    emit_key(KEY_LEFTSHIFT, 0);
-                    emit_key(KEY_LEFTCTRL, 0);
-                    usleep(40000);
-                    for (int i = 0; i < 4; i++) tap_key(hex_key(digits[i]));
-                    tap_key(KEY_ENTER);
+                    paste_yen();
                     unicode_active = true;
                 } else if (e.value == 0) {
                     unicode_active = false;
