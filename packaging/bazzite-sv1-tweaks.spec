@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        9%{?dist}
+Release:        11%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -72,9 +72,9 @@ install -D -p -m0644 keyboard/sv1-keyboard-apply.service %{buildroot}%{sv1_unitd
 install -D -p -m0644 keyboard/sv1-keyboard-apply.path %{buildroot}%{sv1_unitdir}/sv1-keyboard-apply.path
 install -d %{buildroot}%{sv1_unitdir}/paths.target.wants
 ln -s ../sv1-keyboard-apply.path %{buildroot}%{sv1_unitdir}/paths.target.wants/sv1-keyboard-apply.path
-install -D -p -m0755 wheelpad/sv1-sync-config.sh %{buildroot}%{_bindir}/sv1-sync-config
+install -D -p -m0755 go/bin/sv1-sync-config %{buildroot}%{_bindir}/sv1-sync-config
 install -D -p -m0755 fan/noise-calibrate.sh %{buildroot}%{_bindir}/sv1-fan-calibrate
-install -D -p -m0755 fan/sv1-fan-curve %{buildroot}%{_bindir}/sv1-fan-curve
+install -D -p -m0755 go/bin/sv1-fan-curve %{buildroot}%{_bindir}/sv1-fan-curve
 install -D -p -m0644 fan/sv1-fan-curve.conf %{buildroot}%{_sysconfdir}/sv1-fan-curve.conf
 install -D -p -m0644 fan/sv1-fan-curve.service %{buildroot}%{sv1_unitdir}/sv1-fan-curve.service
 install -D -p -m0644 wheelpad/config.toml %{buildroot}%{_sysconfdir}/wheelpad/config.toml
@@ -168,6 +168,12 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %changelog
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-11
+- Build Go helpers in the RPM container instead of committing binaries
+
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-10
+- Replace fan curve and config sync shell scripts with static Go binaries
+
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-9
 - Optimize fan loop, config sync, power state, acpi build and input batching
 

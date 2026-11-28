@@ -2,3 +2,4 @@ daemon/sv1-touchpad
 output/
 kcm-build/
 *.rpm
+go/bin/
