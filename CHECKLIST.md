@@ -138,6 +138,9 @@ cat /etc/sv1-fan-curve.conf
 
 ## 8. Windows Hello / authFace
 
+- [ ] 应用菜单能搜索到 **Face Authentication Settings**（独立 GTK 应用，不在 KDE 系统设置内）。
+- [ ] GUI 能看到红外摄像头预览。
+- [ ] GUI 的 Enroll / Improve Matching / Test 可用。
 - [ ] `sudo` 可以通过人脸认证。
 - [ ] 锁屏可以通过人脸认证。
 - [ ] 密码认证仍然可用。
