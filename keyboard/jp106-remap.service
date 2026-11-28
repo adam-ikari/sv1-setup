@@ -1,0 +1,12 @@
+[Unit]
+Description=JIS 106 keycap -> US symbol remap for internal keyboard
+After=systemd-udev-settle.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/jp106-remap
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

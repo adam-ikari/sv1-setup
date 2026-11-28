@@ -8,6 +8,7 @@ set -euxo pipefail
 SRC=${1:-/src}
 OUT=${2:-/out}
 VERSION=1.0.0
+NAME=bazzite-sv1-tweaks
 
 DEPS=(
     rpm-build
@@ -26,12 +27,12 @@ DEPS=(
 dnf --setopt=zchunk=False clean all || true
 dnf --setopt=zchunk=False --disablerepo=fedora-cisco-openh264 install -y --setopt=install_weak_deps=False "${DEPS[@]}"
 
-rm -rf /tmp/rpmbuild "/tmp/sv1-touchpad-$VERSION"
+rm -rf /tmp/rpmbuild "/tmp/$NAME-$VERSION"
 mkdir -p /tmp/rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
-cp -a "$SRC" "/tmp/sv1-touchpad-$VERSION"
+cp -a "$SRC" "/tmp/$NAME-$VERSION"
 tar -C /tmp -czf "/tmp/rpmbuild/SOURCES/sv1-touchpad-$VERSION.tar.gz" "sv1-touchpad-$VERSION"
 
-rpmbuild -bb --define "_topdir /tmp/rpmbuild" "$SRC/packaging/sv1-touchpad.spec"
+rpmbuild -bb --define "_topdir /tmp/rpmbuild" "$SRC/packaging/bazzite-sv1-tweaks.spec"
 
 mkdir -p "$OUT"
-find /tmp/rpmbuild/RPMS -name "sv1-touchpad-*.rpm" ! -name "*debug*" -exec cp -v {} "$OUT"/ \;
+find /tmp/rpmbuild/RPMS -name "bazzite-sv1-tweaks-*.rpm" ! -name "*debug*" -exec cp -v {} "$OUT"/ \;

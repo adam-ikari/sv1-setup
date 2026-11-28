@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 #
-# Build helper for the daemon.  The RPM (packaging/sv1-touchpad.spec) uses
+# Build helper for the daemon.  The RPM (packaging/bazzite-sv1-tweaks.spec) uses
 # this Makefile too, so keep it dependency free.
 
 PREFIX  ?= /usr

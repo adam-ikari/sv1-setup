@@ -2,9 +2,9 @@
 #
 # Built inside the target image so that the Qt/KF6 ABI always matches.
 
-Name:           sv1-touchpad
+Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        20%{?dist}
+Release:        1%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -162,45 +162,5 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %changelog
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-20
-- Profile-aware fan curve with per-mode minimum speed
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-19
-- Default to firmware silent fan curve; custom curve is opt-in
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-18
-- Add temperature-to-fan-speed curve service
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-17
-- Bake fan noise measurement results into the calibration tool
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-16
-- Add one-shot microphone fan-noise calibration tool
-- Balanced profile uses eco power limit with cool fan curve
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-15
-- Replace polkit helper with root path unit; fix legacy sync service path
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-14
-- Place SV1 keyboard KCM under the Keyboard category
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-13
-- Move JP106 keyboard option into its own KCM page
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-12
-- Add internal-keyboard JP106 remap option (evdev:atkbd only)
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-11
-- Fix packaged acpi_call loader, licenses, clean-clone build, drop old daemon
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-10
-- Make acpi_call loading resilient across kernel upgrades
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-9
-- Vendor panafanpwr source; auto-build/load acpi_call per kernel at boot
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-8
-- Add panafanpwr + acpi_call for SV1 CPU power mode and fan control
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-7
-- Match KDE native settings style: slider plus spin box for each value
-* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-6
-- Use coarser 5-unit slider steps in the KDE-native slider style
-* Fri Nov 27 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-5
-- Use coarser 5-unit steps for the KCM sliders
-* Fri Nov 27 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-4
-- Add two finger drag enable switch and adjustable drag speed to the KCM
-* Fri Nov 27 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-3
-- Integrate wheelpad-go (with two finger window dragging), user services and
-  KDE settings bridge into the system layer
-* Thu Nov 26 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-2
-- Simplified KCM UI, fixed ring gesture triggering
-* Thu Nov 26 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-1
-- Initial package: ring scrolling daemon, KCM, user service and udev rule
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-1
+- Renamed package to bazzite-sv1-tweaks (touchpad, keyboard, power and fan)

@@ -12,13 +12,13 @@ MODE="${1:-image}"
 
 case "$MODE" in
     image)
-        TAG="${TAG:-localhost/sv1-touchpad:latest}"
+        TAG="${TAG:-localhost/bazzite-sv1-tweaks:latest}"
         echo "Building $TAG from $BASE_IMAGE"
         podman build --build-arg "BASE_IMAGE=$BASE_IMAGE" -t "$TAG" "$ROOT/image"
         echo
         echo "Built $TAG. To deploy it as an image layer:"
-        echo "  podman push $TAG <registry>/sv1-touchpad:latest"
-        echo "  sudo rpm-ostree rebase ostree-unverified-registry:<registry>/sv1-touchpad:latest"
+        echo "  podman push $TAG <registry>/bazzite-sv1-tweaks:latest"
+        echo "  sudo rpm-ostree rebase ostree-unverified-registry:<registry>/bazzite-sv1-tweaks:latest"
         ;;
     rpm)
         OUT="$ROOT/output"
@@ -30,7 +30,7 @@ case "$MODE" in
             /src/packaging/build-rpm-in-container.sh /src /out
         echo
         echo "Done. Install into a system layer with:"
-        echo "  cd $ROOT && sudo rpm-ostree install ./output/sv1-touchpad-*.rpm"
+        echo "  cd $ROOT && sudo rpm-ostree install ./output/bazzite-sv1-tweaks-*.rpm"
         ;;
     *)
         echo "usage: $0 [image|rpm]" >&2
