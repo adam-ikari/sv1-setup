@@ -35,13 +35,14 @@ type point struct {
 }
 
 type config struct {
-	poll          int
+	poll          int // ambient sensor sample interval, seconds
+	updateMS      int // backlight interpolation interval, milliseconds
+	transitionMS  int // smooth transition duration, milliseconds
 	manualTimeout int
 	minPct        int
 	maxPct        int
-	hyst          int
-	step          int
-	alpha         float64
+	hyst          float64
+	alpha         float64 // lux EMA weight per sensor sample
 	enabled       bool
 	flagPath      string
 	backlightDir  string
@@ -51,12 +52,13 @@ type config struct {
 
 func defaults() config {
 	return config{
-		poll:          1,
+		poll:          2,
+		updateMS:      50,
+		transitionMS:  1500,
 		manualTimeout: 60,
 		minPct:        12,
 		maxPct:        100,
-		hyst:          2,
-		step:          4,
+		hyst:          1.0,
 		alpha:         0.35,
 		enabled:       true,
 		flagPath:      "/tmp/sv1-autobrightness-flag",
@@ -89,6 +91,10 @@ func loadConfig(path string) config {
 			c.enabled = v != "0" && !strings.EqualFold(v, "false")
 		case "POLL":
 			c.poll = atoi(v, c.poll)
+		case "UPDATE_MS":
+			c.updateMS = atoi(v, c.updateMS)
+		case "TRANSITION_MS":
+			c.transitionMS = atoi(v, c.transitionMS)
 		case "MANUAL_TIMEOUT":
 			c.manualTimeout = atoi(v, c.manualTimeout)
 		case "MIN_PERCENT":
@@ -96,9 +102,12 @@ func loadConfig(path string) config {
 		case "MAX_PERCENT":
 			c.maxPct = atoi(v, c.maxPct)
 		case "HYST":
-			c.hyst = atoi(v, c.hyst)
-		case "STEP":
-			c.step = atoi(v, c.step)
+			if n, err := strconv.ParseFloat(v, 64); err == nil {
+				c.hyst = n
+			}
+		case "STEP", "RATE":
+			// Legacy settings are intentionally ignored: smoothness is now
+			// controlled by UPDATE_MS and TRANSITION_MS instead.
 		case "ALPHA":
 			if a, err := strconv.ParseFloat(v, 64); err == nil {
 				c.alpha = a
@@ -116,6 +125,12 @@ func loadConfig(path string) config {
 	if c.poll < 1 {
 		c.poll = 1
 	}
+	if c.updateMS < 20 {
+		c.updateMS = 20
+	}
+	if c.transitionMS < 200 {
+		c.transitionMS = 200
+	}
 	if c.minPct < 1 {
 		c.minPct = 1
 	}
@@ -127,9 +142,6 @@ func loadConfig(path string) config {
 	}
 	if c.hyst < 0 {
 		c.hyst = 0
-	}
-	if c.step < 1 {
-		c.step = 1
 	}
 	if c.alpha <= 0 || c.alpha > 1 {
 		c.alpha = 0.35
@@ -330,8 +342,8 @@ func main() {
 	flag.Parse()
 	c := loadConfig(*confFlag)
 	log.SetFlags(log.LstdFlags)
-	log.Printf("sv1-autobrightness: poll=%ds min=%d%% max=%d%% curve=%d points",
-		c.poll, c.minPct, c.maxPct, len(c.curve))
+	log.Printf("sv1-autobrightness: sample=%ds update=%dms transition=%dms min=%d%% max=%d%%",
+		c.poll, c.updateMS, c.transitionMS, c.minPct, c.maxPct)
 
 	var bus *dbus.Conn
 	if conn, err := dbus.SystemBus(); err == nil {
@@ -362,143 +374,172 @@ func main() {
 	}
 
 	probe := &idleSession{conn: bus}
-
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
-	timer := time.NewTicker(time.Duration(c.poll) * time.Second)
-	defer timer.Stop()
+
+	// Sampling and rendering are deliberately separate: the light sensor is
+	// cheap but noisy and needs only one read every few seconds, while the
+	// backlight needs high-frequency interpolation to look smooth.
+	sensorTimer := time.NewTicker(time.Duration(c.poll) * time.Second)
+	renderTimer := time.NewTicker(time.Duration(c.updateMS) * time.Millisecond)
+	defer sensorTimer.Stop()
+	defer renderTimer.Stop()
 
 	maxBright := 0
 	lastRaw := -1 // last value written by us
-	lastPct := -1
+	lastPct := -1.0
 	smooth := math.NaN()
 	pausedUntil := time.Time{}
-	wasIdle := false
+	isIdle := false
+	enabled := c.enabled
+	minPct, maxPct := c.minPct, c.maxPct
 
-	for {
-		select {
-		case <-sig:
-			return
-		case <-timer.C:
-		}
+	target := -1
+	transFrom := 0.0
+	transTo := 0
+	transStart := time.Time{}
 
+	initDevices := func() bool {
 		if sensor == "" {
 			sensor = findSensor(c.sensorName)
 			if sensor == "" {
-				continue
+				return false
 			}
 			log.Printf("ambient light sensor: %s", sensor)
 		}
 		if backlight == "" {
 			backlight = findBacklight(c.backlightDir)
 			if backlight == "" {
-				continue
+				return false
 			}
 			log.Printf("backlight: %s", backlight)
 		}
 		if maxBright == 0 {
 			n, err := readInt(filepath.Join(backlight, "max_brightness"))
 			if err != nil || n <= 0 {
-				continue
+				return false
 			}
 			maxBright = n
 			log.Printf("max_brightness: %d", maxBright)
 		}
+		return true
+	}
 
-		actual, err := readInt(filepath.Join(backlight, "brightness"))
-		if err != nil {
-			continue
-		}
-
-		st := readFlagCached()
-		enabled := c.enabled
-		minPct, maxPct := c.minPct, c.maxPct
-		if st.present {
-			enabled = st.enabled
-			if st.haveLimits {
-				if st.minPct >= 1 && st.minPct <= 100 {
-					minPct = st.minPct
-				}
-				if st.maxPct >= 1 && st.maxPct <= 100 {
-					maxPct = st.maxPct
-				}
-				if maxPct < minPct {
-					maxPct = minPct
-				}
-			}
-		}
-
-		now := time.Now()
-		isIdle := probe.idle()
-		if isIdle {
-			// powerdevil dims/blanks the panel; never fight it.
-			lastRaw, lastPct = actual, -1
-			wasIdle = true
-			continue
-		}
-		if wasIdle {
-			// Resume from whatever the panel shows now, without a manual
-			// override timeout.
-			wasIdle = false
-			lastRaw, lastPct = actual, -1
-			pausedUntil = time.Time{}
-		}
-
-		if !enabled {
-			lastRaw = actual
-			continue
-		}
-
-		// A brightness change we did not make means the user (or powerdevil)
-		// took over; back off for a while.
+	checkManual := func(actual int, now time.Time) bool {
 		if lastRaw >= 0 && abs(actual-lastRaw) > maxBright/100 {
 			log.Printf("brightness changed externally (%d -> %d); pausing %ds", lastRaw, actual, c.manualTimeout)
 			pausedUntil = now.Add(time.Duration(c.manualTimeout) * time.Second)
 			lastRaw = actual
-			lastPct = -1
+			lastPct = float64(actual) * 100 / float64(maxBright)
+			target = -1
+			return true
 		}
-		if now.Before(pausedUntil) {
-			continue
-		}
+		return now.Before(pausedUntil)
+	}
 
-		lux, err := readInt(filepath.Join(sensor, "in_illuminance_raw"))
-		if err != nil {
-			continue
+	startTransition := func(nextTarget, actual int, now time.Time) {
+		if nextTarget == target {
+			return
 		}
-		l := math.Log10(float64(lux) + 1)
-		if math.IsNaN(smooth) {
-			smooth = l
-		} else {
-			smooth = c.alpha*l + (1-c.alpha)*smooth
-		}
-
-		target := curvePct(c, math.Pow(10, smooth)-1)
-		if target < minPct {
-			target = minPct
-		}
-		if target > maxPct {
-			target = maxPct
-		}
-
 		if lastPct < 0 {
-			// No baseline yet: start from the current panel state so the first
-			// correction is also step limited.
-			lastPct = actual * 100 / maxBright
+			lastPct = float64(actual) * 100 / float64(maxBright)
 			if lastPct < 1 {
 				lastPct = 1
 			}
 		}
-		if abs(target-lastPct) < c.hyst && lastRaw >= 0 {
+		if math.Abs(float64(nextTarget)-lastPct) < c.hyst {
+			target = nextTarget
+			return
+		}
+		transFrom = lastPct
+		transTo = nextTarget
+		transStart = now
+		target = nextTarget
+	}
+
+	for {
+		sensorSample := false
+		select {
+		case <-sig:
+			return
+		case <-sensorTimer.C:
+			sensorSample = true
+		case <-renderTimer.C:
+		}
+
+		now := time.Now()
+		if !initDevices() {
+			continue
+		}
+		actual, err := readInt(filepath.Join(backlight, "brightness"))
+		if err != nil || checkManual(actual, now) {
 			continue
 		}
 
-		next := target
-		if d := target - lastPct; d > c.step {
-			next = lastPct + c.step
-		} else if d < -c.step {
-			next = lastPct - c.step
+		if sensorSample {
+			st := readFlagCached()
+			enabled = c.enabled
+			minPct, maxPct = c.minPct, c.maxPct
+			if st.present {
+				enabled = st.enabled
+				if st.haveLimits {
+					if st.minPct >= 1 && st.minPct <= 100 {
+						minPct = st.minPct
+					}
+					if st.maxPct >= 1 && st.maxPct <= 100 {
+						maxPct = st.maxPct
+					}
+					if maxPct < minPct {
+						maxPct = minPct
+					}
+				}
+			}
+
+			isIdle = probe.idle()
+			if isIdle || !enabled {
+				// Never fight the dimmer, the screen blanker, or a user who
+				// explicitly disabled automatic brightness.
+				lastRaw, lastPct, target = actual, -1, -1
+				continue
+			}
+
+			lux, err := readInt(filepath.Join(sensor, "in_illuminance_raw"))
+			if err != nil {
+				continue
+			}
+			l := math.Log10(float64(lux) + 1)
+			if math.IsNaN(smooth) {
+				smooth = l
+			} else {
+				smooth = c.alpha*l + (1-c.alpha)*smooth
+			}
+
+			nextTarget := curvePct(c, math.Pow(10, smooth)-1)
+			if nextTarget < minPct {
+				nextTarget = minPct
+			}
+			if nextTarget > maxPct {
+				nextTarget = maxPct
+			}
+			startTransition(nextTarget, actual, now)
 		}
-		raw := maxBright * next / 100
+
+		if !enabled || isIdle || target < 0 {
+			continue
+		}
+
+		// Smoothstep gives zero velocity at both ends, so the transition has
+		// no visible start/stop jerk. Rendering is independent of sampling.
+		t := float64(now.Sub(transStart)) / float64(time.Duration(c.transitionMS)*time.Millisecond)
+		if t < 0 {
+			t = 0
+		}
+		if t > 1 {
+			t = 1
+		}
+		eased := t * t * (3 - 2*t)
+		pct := transFrom + (float64(transTo)-transFrom)*eased
+		raw := int(math.Round(float64(maxBright) * pct / 100))
 		if raw < 1 {
 			raw = 1
 		}
@@ -509,8 +550,7 @@ func main() {
 			log.Printf("write brightness %d: %v", raw, err)
 			continue
 		}
-		log.Printf("set %d%% (%d) from %.1f lux", next, raw, math.Pow(10, smooth)-1)
-		lastRaw, lastPct = raw, next
+		lastRaw, lastPct = raw, pct
 	}
 }
 

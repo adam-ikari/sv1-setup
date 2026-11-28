@@ -77,8 +77,8 @@ sv1-fan-calibrate --measure  # 在本机重新测量（安静环境）
 
 Plasma 6.8 的 PowerDevil 没有自动亮度功能，本包自带 `sv1-autobrightness.service`（Go 守护进程）：
 
-- 读 ACPI 环境光传感器 `acpi-als`（屏幕上方），1 秒采样；
-- lux → 亮度百分比按对数插值，再做平滑、步进限制和回差，避免闪烁；
+- 读 ACPI 环境光传感器 `acpi-als`（屏幕上方），2 秒采样一次；
+- 亮度输出独立以 20 Hz 插值，目标变化在 1.5 秒内 smoothstep 缓入缓出，稳定后不再写入；
 - 手动拖亮度滑块或系统自动变暗时暂停 60 秒；屏幕空闲变暗期间完全不写入；
 - 曲线、采样间隔、最低/最高亮度在 `/etc/sv1-autobrightness.conf` 配置；
 - KDE 系统设置 → 显示与监视器 →「SV1 自动亮度」可开关并调最低/最高亮度。
