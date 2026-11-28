@@ -153,7 +153,7 @@ func updateTOML(path, rad, drag, speed string) (bool, error) {
 	}
 
 	newContent := strings.Join(lines, "\n") + "\n"
-	if newContent == old+"\n" || (old == "" && newContent == defaultTOML) {
+	if newContent == old {
 		return false, nil
 	}
 	if err := os.WriteFile(path, []byte(newContent), 0644); err != nil {
