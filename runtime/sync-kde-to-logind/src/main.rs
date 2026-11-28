@@ -313,6 +313,10 @@ mod tests {
             fs::create_dir(&path).unwrap();
             Self(path)
         }
+
+        fn path(&self) -> &Path {
+            &self.0
+        }
     }
 
     impl Drop for TestDir {

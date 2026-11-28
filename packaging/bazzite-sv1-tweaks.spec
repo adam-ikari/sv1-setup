@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        18%{?dist}
+Release:        19%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -194,6 +194,9 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %changelog
+* Sat Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-19
+- Fix external display detection in Rust power state; repair unit tests
+
 * Sat Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-18
 - Fix ioctl request type for glibc builds
 
