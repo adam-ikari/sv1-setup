@@ -153,7 +153,9 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
     case KEY_8: if (shift) { *out = KEY_9; *need_shift = true; } else *out = KEY_8; return true;
     case KEY_9: if (shift) { *out = KEY_0; *need_shift = true; } else *out = KEY_9; return true;
     case KEY_0: if (shift) { *out = KEY_GRAVE; *need_shift = true; } else *out = KEY_0; return true;
-    case KEY_MINUS: if (shift) *out = KEY_EQUAL; else *out = KEY_MINUS; return true;
+    case KEY_MINUS: if (shift) { *out = KEY_EQUAL; *suppress_shift = true; } /* = */
+                    else *out = KEY_MINUS;
+                    return true;                                            /* - */
     case KEY_EQUAL: if (shift) { *out = KEY_GRAVE; *need_shift = true; }
                     else { *out = KEY_6; *need_shift = true; } return true;
     case KEY_YEN: if (shift) { *out = KEY_BACKSLASH; *need_shift = true; } /* | */
