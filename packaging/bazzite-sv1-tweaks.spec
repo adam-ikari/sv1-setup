@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        21%{?dist}
+Release:        22%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -118,12 +118,6 @@ install -D -p -m0644 power/panafanpwrd-ppd.service.d/override.conf \
 install -d %{buildroot}%{sv1_unitdir}/multi-user.target.wants
 ln -s ../sv1-acpi-call.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-acpi-call.service
 ln -s ../sv1-fan-curve.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
-/usr/local/bin/bazzite-power-state
-/usr/local/bin/sync-kde-to-logind
-%{_datadir}/easyeffects/output/sv1-setup/SV1-Internal-Speakers.json
-%{_libexecdir}/sv1-easyeffects-launcher
-%{sv1_userunitdir}/sv1-easyeffects.service
-%{sv1_userunitdir}/default.target.wants/sv1-easyeffects.service
 ln -s ../jp106-remap.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/jp106-remap.service
 
 install -d %{buildroot}%{_libexecdir}/sv1-power
@@ -163,6 +157,12 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %config(noreplace) %{_sysconfdir}/sv1-fan-curve.conf
 %{sv1_unitdir}/sv1-fan-curve.service
 %{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
+/usr/local/bin/bazzite-power-state
+/usr/local/bin/sync-kde-to-logind
+%{_datadir}/easyeffects/output/sv1-setup/SV1-Internal-Speakers.json
+%{_libexecdir}/sv1-easyeffects-launcher
+%{sv1_userunitdir}/sv1-easyeffects.service
+%{sv1_userunitdir}/default.target.wants/sv1-easyeffects.service
 %{_libexecdir}/sv1-wheelpad-go
 %config(noreplace) %{_sysconfdir}/wheelpad/config.toml
 %{sv1_userunitdir}/sv1-touchpad.service
@@ -196,6 +196,9 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %changelog
+* Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-22
+- Move audio and power file list entries into %files section
+
 * Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-21
 - Fix RPM install ordering; declare EasyEffects as layer dependency
 
