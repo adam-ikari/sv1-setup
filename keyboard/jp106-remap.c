@@ -114,54 +114,13 @@ static int create_uinput(const unsigned long *ev, const unsigned long *key,
     return fd;
 }
 
-/* Emit one key event with its own SYN so the compositor sees modifier state
-   changes in order. GTK/Qt need Ctrl held while U is pressed. */
-static void emit_key(int code, int value)
-{
-    struct input_event k = {0};
-    k.type = EV_KEY; k.code = code; k.value = value;
-    if (write(ui_fd, &k, sizeof(k)) < 0) return;
-    struct input_event syn = {0};
-    syn.type = EV_SYN; syn.code = SYN_REPORT;
-    if (write(ui_fd, &syn, sizeof(syn)) < 0) return;
-    usleep(20000);
-}
-/* Ctrl+Shift+U Unicode input is not handled by every toolkit. Paste the
-   character through the Wayland clipboard + Ctrl+V instead, which works in
-   GTK/Qt/terminals alike. The remapper runs as root, so run wl-copy as the
-   logged-in user in their session. */
-static void paste_yen(void)
-{
-    pid_t pid = fork();
-    if (pid == 0) {
-        int dn = open("/dev/null", O_WRONLY);
-        if (dn >= 0) {
-            dup2(dn, STDIN_FILENO);
-            dup2(dn, STDOUT_FILENO);
-            dup2(dn, STDERR_FILENO);
-        }
-        execl("/bin/sh", "sh", "-c",
-              "printf '%s' '¥' | /usr/bin/runuser -u chenzhaodi -- env "
-              "XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 "
-              "wl-copy --trim-newline", (char *)NULL);
-        _exit(0);
-    }
-    usleep(150000); /* let wl-copy own the selection before pasting */
-    emit_key(KEY_LEFTCTRL, 1);
-    emit_key(KEY_V, 1);
-    emit_key(KEY_V, 0);
-    emit_key(KEY_LEFTCTRL, 0);
-}
-
 /* keycap -> US symbol / action. Extra modifiers are injected when needed. */
 static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_ctrl,
-                  bool *suppress_shift, bool *unicode, int *unicode_cp)
+                  bool *suppress_shift)
 {
     *need_shift = false;
     *need_ctrl = false;
     *suppress_shift = false;
-    *unicode = false;
-    *unicode_cp = 0;
     switch (code) {
     /* Physical Zenkaku/Hankaku key reports KEY_GRAVE on this machine;
        Zenkaku/Hankaku (85) is not in its key bitmap. Toggle the input method. */
@@ -182,9 +141,7 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
                     return true;                                            /* - */
     case KEY_EQUAL: if (shift) { *out = KEY_GRAVE; *need_shift = true; }
                     else { *out = KEY_6; *need_shift = true; } return true;
-    case KEY_YEN: if (shift) { *out = KEY_BACKSLASH; *need_shift = true; } /* | */
-                  else { *unicode = true; *unicode_cp = 0x00A5; }         /* ¥ */
-                  return true;
+    case KEY_YEN: *out = KEY_4; *need_shift = true; return true;            /* $ */
     case KEY_MUHENKAN: *out = KEY_PAGEUP; return true;                     /* 無変換 */
     case KEY_HENKAN: *out = KEY_PAGEDOWN; return true;                     /* 変換 */
     case KEY_KATAKANAHIRAGANA: *out = KEY_VOICECOMMAND; return true;       /* かな -> voice input */
@@ -206,7 +163,6 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
 
 int main(void)
 {
-    signal(SIGCHLD, SIG_IGN);
     char path[PATH_MAX];
     if (!find_internal(path, sizeof(path))) {
         fprintf(stderr, "jp106-remap: internal keyboard not found\n");
@@ -229,7 +185,6 @@ int main(void)
 
     bool shift = false, ctrl = false, injected = false, inj_shift = false, inj_ctrl = false;
     bool shift_left = false, shift_right = false, suppressed_left = false, suppressed_right = false;
-    bool unicode_active = false;
     int injected_code = -1;
     struct input_event evs[MAX_EVENTS];
     int n = 0;
@@ -257,18 +212,10 @@ int main(void)
         if (e.type == EV_KEY && (e.code == KEY_LEFTCTRL || e.code == KEY_RIGHTCTRL))
             ctrl = e.value > 0;
 
-        int out, unicode_cp = 0;
-        bool need_shift, need_ctrl, suppress_shift, unicode;
-        if (e.type == EV_KEY && remap(e.code, shift, &out, &need_shift, &need_ctrl, &suppress_shift, &unicode, &unicode_cp)) {
-            if (unicode) {
-                /* Ctrl+Shift+U, 4 hex digits, Enter -> Unicode codepoint */
-                if (e.value > 0 && !unicode_active) {
-                    paste_yen();
-                    unicode_active = true;
-                } else if (e.value == 0) {
-                    unicode_active = false;
-                }
-            } else {
+        int out;
+        bool need_shift, need_ctrl, suppress_shift;
+        if (e.type == EV_KEY && remap(e.code, shift, &out, &need_shift, &need_ctrl, &suppress_shift)) {
+            {
                 if (e.value > 0) {
                     if (need_shift && !shift) {
                         struct input_event k = {0};
