@@ -199,11 +199,18 @@ fn interrupted() -> io::Error {
     io::Error::new(io::ErrorKind::Interrupted, "interrupted by shutdown signal")
 }
 
+// musl's libc::ioctl takes a c_int request, glibc's takes c_ulong. The RPM is
+// built against glibc while the test container may be musl.
+#[cfg(target_env = "musl")]
+type IoctlRequest = c_int;
+#[cfg(not(target_env = "musl"))]
+type IoctlRequest = c_ulong;
+
 fn ioctl<T>(fd: RawFd, request: c_ulong, operation: &str, argument: &mut T) -> io::Result<()> {
     loop {
         // SAFETY: fd is a live descriptor and argument points to a live T for
         // the duration of the ioctl, as required by the Linux ioctl ABI.
-        let result = unsafe { libc::ioctl(fd, request as c_int, argument as *mut T as *mut c_void) };
+        let result = unsafe { libc::ioctl(fd, request as IoctlRequest, argument as *mut T as *mut c_void) };
         if result >= 0 {
             return Ok(());
         }
