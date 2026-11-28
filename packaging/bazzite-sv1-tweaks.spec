@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -77,6 +77,9 @@ install -D -p -m0755 fan/noise-calibrate.sh %{buildroot}%{_bindir}/sv1-fan-calib
 install -D -p -m0755 go/bin/sv1-fan-curve %{buildroot}%{_bindir}/sv1-fan-curve
 install -D -p -m0644 fan/sv1-fan-curve.conf %{buildroot}%{_sysconfdir}/sv1-fan-curve.conf
 install -D -p -m0644 fan/sv1-fan-curve.service %{buildroot}%{sv1_unitdir}/sv1-fan-curve.service
+install -D -p -m0755 go/bin/sv1-autobrightness %{buildroot}%{_bindir}/sv1-autobrightness
+install -D -p -m0644 brightness/sv1-autobrightness.conf %{buildroot}%{_sysconfdir}/sv1-autobrightness.conf
+install -D -p -m0644 brightness/sv1-autobrightness.service %{buildroot}%{sv1_unitdir}/sv1-autobrightness.service
 install -D -p -m0644 wheelpad/config.toml %{buildroot}%{_sysconfdir}/wheelpad/config.toml
 
 for u in wheelpad.service sv1-config-sync.service sv1-config-sync.path; do
@@ -98,6 +101,7 @@ install -D -p -m0644 power/panafanpwrd-ppd.service.d/override.conf \
 install -d %{buildroot}%{sv1_unitdir}/multi-user.target.wants
 ln -s ../sv1-acpi-call.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-acpi-call.service
 ln -s ../sv1-fan-curve.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
+ln -s ../sv1-autobrightness.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-autobrightness.service
 ln -s ../jp106-remap.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/jp106-remap.service
 
 install -d %{buildroot}%{_libexecdir}/sv1-power
@@ -137,6 +141,10 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %config(noreplace) %{_sysconfdir}/sv1-fan-curve.conf
 %{sv1_unitdir}/sv1-fan-curve.service
 %{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
+%{_bindir}/sv1-autobrightness
+%config(noreplace) %{_sysconfdir}/sv1-autobrightness.conf
+%{sv1_unitdir}/sv1-autobrightness.service
+%{sv1_unitdir}/multi-user.target.wants/sv1-autobrightness.service
 %{_libexecdir}/sv1-wheelpad-go
 %config(noreplace) %{_sysconfdir}/wheelpad/config.toml
 %{sv1_userunitdir}/sv1-touchpad.service
@@ -150,6 +158,8 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{_datadir}/applications/kcm_sv1touchpad.desktop
 %{_libdir}/qt6/plugins/plasma/kcms/systemsettings/kcm_sv1keyboard.so
 %{_datadir}/applications/kcm_sv1keyboard.desktop
+%{_libdir}/qt6/plugins/plasma/kcms/systemsettings/kcm_sv1brightness.so
+%{_datadir}/applications/kcm_sv1brightness.desktop
 %{_bindir}/panafanpwr
 %{_bindir}/panafanpwrd
 %{_libexecdir}/sv1-power/panafanpwr.py
@@ -168,6 +178,9 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %changelog
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-12
+- Add ambient-light automatic brightness daemon and KCM page
+
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-11
 - Build Go helpers in the RPM container instead of committing binaries
 

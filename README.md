@@ -73,6 +73,16 @@ sv1-fan-calibrate --measure  # 在本机重新测量（安静环境）
 
 `sv1-fan-curve.service` 是按电源档位区分的温度曲线：平衡档最低 10% 后随温度升，性能档最低 20% 且更激进，省电档交回固件静音曲线。配置在 `/etc/sv1-fan-curve.conf`，重装/升级后运行 `./fan/install.sh` 恢复（含 SELinux 标签）。手动转速 ≤2% 会被 EC 忽略并视为「交回自动曲线」。
 
+## 自动亮度
+
+Plasma 6.8 的 PowerDevil 没有自动亮度功能，本包自带 `sv1-autobrightness.service`（Go 守护进程）：
+
+- 读 ACPI 环境光传感器 `acpi-als`（屏幕上方），1 秒采样；
+- lux → 亮度百分比按对数插值，再做平滑、步进限制和回差，避免闪烁；
+- 手动拖亮度滑块或系统自动变暗时暂停 60 秒；屏幕空闲变暗期间完全不写入；
+- 曲线、采样间隔、最低/最高亮度在 `/etc/sv1-autobrightness.conf` 配置；
+- KDE 系统设置 → 显示与监视器 →「SV1 自动亮度」可开关并调最低/最高亮度。
+
 ## 常用命令
 
 ```bash
