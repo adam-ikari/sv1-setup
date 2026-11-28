@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        20%{?dist}
+Release:        21%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -30,6 +30,7 @@ BuildRequires:  kf6-kcmutils-devel
 BuildRequires:  kf6-ki18n-devel
 
 Requires:       systemd
+Requires:       easyeffects
 Requires:       kf6-kcmutils
 Requires:       kf6-kirigami
 Requires:       kf6-kconfig
@@ -94,6 +95,7 @@ install -D -p -m0755 runtime/bin/sv1-easyeffects-launcher \
     %{buildroot}%{_libexecdir}/sv1-easyeffects-launcher
 install -D -p -m0644 audio/sv1-easyeffects.service \
     %{buildroot}%{sv1_userunitdir}/sv1-easyeffects.service
+install -d %{buildroot}%{sv1_userunitdir}/default.target.wants
 ln -s ../sv1-easyeffects.service \
     %{buildroot}%{sv1_userunitdir}/default.target.wants/sv1-easyeffects.service
 
@@ -194,16 +196,19 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %changelog
-* Sat Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-20
+* Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-21
+- Fix RPM install ordering; declare EasyEffects as layer dependency
+
+* Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-20
 - Restore existing external display detection; keep unit test fixes
 
-* Sat Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-19
+* Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-19
 - Fix external display detection in Rust power state; repair unit tests
 
-* Sat Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-18
+* Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-18
 - Fix ioctl request type for glibc builds
 
-* Sat Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-17
+* Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-17
 - Rewrite all self-developed runtime helpers in Rust; add SV1 speaker preset
 
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-16
