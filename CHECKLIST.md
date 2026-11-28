@@ -43,6 +43,12 @@ journalctl --user -u wheelpad -b --no-pager
 - [ ] 三指/四指手势仍然可用。
 - [ ] 外接鼠标不受影响。
 
+若 wheelpad 日志有手势记录但指针不动，通常是虚拟指针设备失效：
+
+```bash
+systemctl --user restart wheelpad.service
+```
+
 ## 4. KDE 设置模块
 
 - [ ] 系统设置 → 输入设备 →「触摸板环形滚动」存在。
