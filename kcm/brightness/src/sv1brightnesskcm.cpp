@@ -7,12 +7,6 @@
 
 K_PLUGIN_CLASS_WITH_JSON(Sv1BrightnessKcm, "kcm_sv1brightness.json")
 
-namespace
-{
-constexpr auto configName = "sv1brightnessrc";
-constexpr auto groupName = "General";
-}
-
 Sv1BrightnessKcm::Sv1BrightnessKcm(QObject *parent, const KPluginMetaData &metaData)
     : KQuickConfigModule(parent, metaData)
 {
@@ -21,9 +15,9 @@ Sv1BrightnessKcm::Sv1BrightnessKcm(QObject *parent, const KPluginMetaData &metaD
 
 void Sv1BrightnessKcm::load()
 {
-    KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral(configName));
+    KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral("sv1brightnessrc"));
     config->reparseConfiguration();
-    const KConfigGroup group(config.data(), QStringLiteral(groupName));
+    const KConfigGroup group(config.data(), QStringLiteral("General"));
     m_autoBrightness = group.readEntry("Enabled", true);
     m_minPercent = qBound(1, group.readEntry("MinPercent", 12), 100);
     m_maxPercent = qBound(m_minPercent, group.readEntry("MaxPercent", 100), 100);
@@ -33,8 +27,8 @@ void Sv1BrightnessKcm::load()
 
 void Sv1BrightnessKcm::save()
 {
-    KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral(configName));
-    KConfigGroup group(config.data(), QStringLiteral(groupName));
+    KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral("sv1brightnessrc"));
+    KConfigGroup group(config.data(), QStringLiteral("General"));
     group.writeEntry("Enabled", m_autoBrightness);
     group.writeEntry("MinPercent", m_minPercent);
     group.writeEntry("MaxPercent", m_maxPercent);
