@@ -123,7 +123,9 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
     *suppress_shift = false;
     *unicode = false;
     switch (code) {
-    /* Zenkaku/Hankaku: toggle the input method (Ctrl+Space, the portable binding) */
+    /* Physical Zenkaku/Hankaku key reports KEY_GRAVE on this machine;
+       Zenkaku/Hankaku (85) is not in its key bitmap. Toggle the input method. */
+    case KEY_GRAVE:
     case KEY_ZENKAKUHANKAKU: *out = KEY_SPACE; *need_ctrl = true; return true;
     case KEY_2: if (shift) { *out = KEY_APOSTROPHE; *need_shift = true; } else *out = KEY_2; return true;
     case KEY_6: if (shift) { *out = KEY_7; *need_shift = true; } else *out = KEY_6; return true;
