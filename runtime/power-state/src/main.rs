@@ -471,27 +471,27 @@ fn battery_percent(root: &Path) -> u8 {
 }
 
 fn external_display_count(root: &Path) -> usize {
-    // /sys/class/drm exposes connectors as top-level `cardN-<type>-<index>`
-    // entries (e.g. card1-eDP-1), both as class symlinks and inside the card
-    // device directory. Check the interface after the `cardN-` prefix so the
-    // internal panel is not miscounted as an external display.
-    sorted_entries(root)
-        .iter()
-        .filter(|connector| {
-            let Some(name) = connector.file_name().and_then(OsStr::to_str) else {
-                return false;
+    let mut count = 0;
+    for card in sorted_entries(root) {
+        let Some(card_name) = card.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if !card_name.starts_with("card") {
+            continue;
+        }
+        for connector in sorted_entries(&card) {
+            let Some(name) = connector.file_name().and_then(|name| name.to_str()) else {
+                continue;
             };
-            let Some((card, interface)) = name.split_once('-') else {
-                return false;
-            };
-            card.starts_with("card")
-                && !interface.is_empty()
-                && !interface.starts_with("eDP")
-                && !interface.starts_with("LVDS")
-                && !interface.starts_with("DSI")
-        })
-        .filter(|connector| read_trimmed(&connector.join("status")).as_deref() == Some("connected"))
-        .count()
+            if name.starts_with("eDP") || name.starts_with("LVDS") || name.starts_with("DSI") {
+                continue;
+            }
+            if read_trimmed(&connector.join("status")).as_deref() == Some("connected") {
+                count += 1;
+            }
+        }
+    }
+    count
 }
 
 fn run_with_timeout(program: &str, args: &[&str], timeout: Duration) -> Result<Output, String> {
