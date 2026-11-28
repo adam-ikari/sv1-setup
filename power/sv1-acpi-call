@@ -18,13 +18,19 @@ if [ ! -d "/lib/modules/$KVER/build" ]; then
     exit 0
 fi
 
-rm -rf "$DIR/src"
-cp -a "$SRC/src" "$DIR/src"
-if ! make -C "/lib/modules/$KVER/build" M="$DIR/src" modules >/dev/null 2>&1; then
-    logger -t sv1-acpi-call "build failed for $KVER; EC control unavailable"
-    exit 0
+# Rebuild only when there is no module for this kernel or the vendored source
+# changed. The directory is already keyed by $KVER, so a kernel upgrade yields
+# a fresh directory and a fresh build automatically.
+if [ ! -f "$DIR/acpi_call.ko" ] || \
+   [ -n "$(find "$SRC/src" -type f -newer "$DIR/acpi_call.ko" -print -quit)" ]; then
+    rm -rf "$DIR/src"
+    cp -a "$SRC/src" "$DIR/src"
+    if ! make -C "/lib/modules/$KVER/build" M="$DIR/src" modules >/dev/null 2>&1; then
+        logger -t sv1-acpi-call "build failed for $KVER; EC control unavailable"
+        exit 0
+    fi
+    cp "$DIR/src/acpi_call.ko" "$DIR/acpi_call.ko"
 fi
-cp "$DIR/src/acpi_call.ko" "$DIR/acpi_call.ko"
 
 if ! insmod "$DIR/acpi_call.ko" 2>/dev/null; then
     logger -t sv1-acpi-call "insmod failed for $KVER; EC control unavailable"

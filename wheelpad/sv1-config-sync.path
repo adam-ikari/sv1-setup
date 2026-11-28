@@ -2,7 +2,9 @@
 Description=Watch KDE sensitivity setting
 
 [Path]
-PathModified=%h/.config/sv1touchpadrc
+# PathChanged maps to IN_CLOSE_WRITE: KConfig writes the file several times
+# per save, and PathModified would trigger one sync per intermediate write.
+PathChanged=%h/.config/sv1touchpadrc
 Unit=sv1-config-sync.service
 
 [Install]

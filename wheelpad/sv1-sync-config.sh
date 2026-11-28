@@ -1,34 +1,47 @@
 #!/usr/bin/env bash
-# Translate the KDE KCM sensitivity setting into wheelpad-go's TOML config
-# and restart the daemon. Triggered by a systemd user path unit.
+# Translate the KDE KCM settings into wheelpad-go's TOML config.
+# Triggered by a systemd user path unit. Optimized to fork at most one awk and
+# one sed, and to avoid restarting the daemon or rewriting files when nothing
+# actually changed.
 set -euo pipefail
 
 RC="$HOME/.config/sv1touchpadrc"
 TOML="$HOME/.config/wheelpad/config.toml"
+FLAG=/tmp/sv1-jp106-flag
 
 [ -f "$RC" ] || exit 0
-S=$(sed -n 's/^Sensitivity=\([0-9][0-9]*\).*/\1/p' "$RC" | tail -1)
-[ -n "$S" ] || S=55
-# 0..100 -> 30..4 degrees per notch, expressed in radians
-RAD=$(awk -v s="$S" 'BEGIN { printf "%.3f", (30 - 0.26 * s) * 3.141592653589793 / 180 }')
 
-D=$(sed -n 's/^TwoFingerDrag=\(true\|false\).*/\1/p' "$RC" | tail -1)
-[ -n "$D" ] || D=true
-V=$(sed -n 's/^DragSpeed=\([0-9][0-9]*\).*/\1/p' "$RC" | tail -1)
-[ -n "$V" ] || V=50
-SPEED=$(awk -v v="$V" 'BEGIN { s = v / 50; if (s < 0.2) s = 0.2; printf "%.2f", s }')
+# One awk pass extracts every key and computes the derived values. Only
+# sanitized numeric/boolean values are emitted, then read with a builtin.
+IFS=' ' read -r S D V J RAD SPEED < <(awk '
+/^Sensitivity=/      { s = $0; sub(/^[^=]*=/, "", s); s += 0; fs = 1 }
+/^TwoFingerDrag=/    { d = $0; sub(/^[^=]*=/, "", d); fd = 1 }
+/^DragSpeed=/        { v = $0; sub(/^[^=]*=/, "", v); v += 0; fv = 1 }
+/^Jp106Keyboard=/    { j = $0; sub(/^[^=]*=/, "", j); fj = 1 }
+END {
+    if (!fs) s = 55; if (s < 0) s = 0; if (s > 100) s = 100
+    if (!fd || (d != "true" && d != "false")) d = "true"
+    if (!fv) v = 50; if (v < 0) v = 0
+    if (!fj || (j != "true" && j != "false")) j = "false"
+    rad = (30 - 0.26 * s) * 3.141592653589793 / 180
+    speed = v / 50; if (speed < 0.2) speed = 0.2
+    printf "%d %s %d %s %.3f %.2f\n", s, d, v, j, rad, speed
+}' "$RC")
 
+changed=0
 if [ -f "$TOML" ]; then
-    sed -i -E "s/^sensitivity[[:space:]]*=.*/sensitivity = $RAD/" "$TOML"
-    if grep -q '^\[gesture\]' "$TOML"; then
-        sed -i -E "s/^two_finger_drag[[:space:]]*=.*/two_finger_drag = $D/" "$TOML"
-        if grep -q '^drag_speed' "$TOML"; then
-            sed -i -E "s/^drag_speed[[:space:]]*=.*/drag_speed = $SPEED/" "$TOML"
-        else
-            sed -i -E "/^two_finger_drag/a drag_speed = $SPEED" "$TOML"
-        fi
-    else
-        printf '\n[gesture]\ntwo_finger_drag = %s\ndrag_speed = %s\n' "$D" "$SPEED" >> "$TOML"
+    OLD=$(<"$TOML")
+    NEW=$(sed -E \
+        -e "s/^sensitivity[[:space:]]*=.*/sensitivity = $RAD/" \
+        -e "s/^two_finger_drag[[:space:]]*=.*/two_finger_drag = $D/" \
+        -e "/^drag_speed[[:space:]]*=/s/.*/drag_speed = $SPEED/" \
+        <<< "$OLD")
+    if [[ $'\n'"$OLD" != *$'\ndrag_speed'* ]]; then
+        NEW=$(sed -E "/^two_finger_drag/a drag_speed = $SPEED" <<< "$NEW")
+    fi
+    if [ "$NEW" != "$OLD" ]; then
+        printf '%s\n' "$NEW" > "$TOML"
+        changed=1
     fi
 else
     mkdir -p "$(dirname "$TOML")"
@@ -61,11 +74,14 @@ interval = 0.016
 two_finger_drag = $D
 drag_speed = $SPEED
 TOML_EOF
+    changed=1
 fi
 
-systemctl --user restart wheelpad.service
+# Restart only when the wheelpad config actually changed.
+[ "$changed" -eq 1 ] && systemctl --user restart wheelpad.service
 
-# Ask the root path unit to apply the internal-keyboard JP106 remap
-D=$(sed -n 's/^Jp106Keyboard=\(true\|false\).*/\1/p' "$RC" | tail -1)
-[ -n "$D" ] || D=false
-printf '%s\n' "$D" > /tmp/sv1-jp106-flag
+# Ask the root path unit to apply the internal-keyboard JP106 remap, but only
+# when the flag value really differs — every write triggers a systemd unit.
+if [ ! -f "$FLAG" ] || [ "$(<"$FLAG")" != "$J" ]; then
+    printf '%s\n' "$J" > "$FLAG"
+fi

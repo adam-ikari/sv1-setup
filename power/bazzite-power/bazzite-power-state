@@ -8,7 +8,8 @@ LIB="/usr/local/lib/bazzite-power/kde-power-lib.sh"
 # shellcheck source=kde-power-lib.sh
 source "$LIB"
 
-log() { logger -t bazzite-power-state "$*"; }
+# systemd captures stdout into the journal; no need to fork logger per event.
+log() { printf '%s\n' "$*"; }
 
 STATE_DIR=/var/lib/bazzite-power
 STATE_FILE="$STATE_DIR/state"
@@ -17,8 +18,8 @@ mkdir -p "$STATE_DIR"
 
 # KDE 配置变化时重新生成 logind 兜底镜像
 if [[ -r "$KDE_CONFIG" ]]; then
-    hash=$(sha256sum "$KDE_CONFIG" | awk '{print $1}')
-    if [[ ! -f "$HASH_FILE" || "$(cat "$HASH_FILE")" != "$hash" ]]; then
+    hash=$(sha256sum "$KDE_CONFIG"); hash=${hash%% *}
+    if [[ ! -f "$HASH_FILE" || "$(<"$HASH_FILE")" != "$hash" ]]; then
         /usr/local/bin/sync-kde-to-logind >/dev/null 2>&1 || log "failed to sync KDE settings to logind"
         printf '%s\n' "$hash" > "$HASH_FILE"
     fi
@@ -37,7 +38,7 @@ inhibit=$(kde_ini_get "$profile][SuspendAndShutdown" \
 
 sig="ac=$ac pct=$pct lid=$lid ext=$ext kde=$kde profile=$profile action=$action inhibit=$inhibit"
 prev=""
-[[ -r "$STATE_FILE" ]] && prev=$(cat "$STATE_FILE")
+[[ -r "$STATE_FILE" ]] && prev=$(<"$STATE_FILE")
 printf '%s\n' "$sig" > "$STATE_FILE"
 
 if [[ "$prev" == "$sig" ]]; then

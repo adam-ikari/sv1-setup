@@ -21,7 +21,7 @@ logind_value() {
 }
 
 install -d -m 0755 "$(dirname "$TARGET")"
-cat > "$TARGET" <<EOF
+cat > "$TARGET" <<'EOF'
 # 由 KDE powerdevilrc 生成，请勿手工编辑。
 # 修改 KDE 设置后重新运行: sudo sync-kde-to-logind
 #AC=$(kde_ini_get "AC][SuspendAndShutdown" LidAction 1)  SleepMode=$(kde_ini_get "AC][SuspendAndShutdown" SleepMode 1)

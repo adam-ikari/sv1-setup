@@ -1,12 +1,13 @@
 [Unit]
 Description=JIS 106 keycap -> US symbol remap for internal keyboard
-After=systemd-udev-settle.service
+# The binary scans sysfs itself; waiting for udev-settle only delays startup.
+ConditionPathExists=/dev/input/by-path/platform-i8042-serio-0-event-kbd
 
 [Service]
 Type=simple
 ExecStart=/usr/libexec/sv1-jp106-remap
-Restart=always
-RestartSec=2
+Restart=on-failure
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target

@@ -161,6 +161,26 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
     }
 }
 
+/* Batch output: uinput accepts many events in one write, so emit the whole
+   pending frame (plus its SYN) with a single syscall. Flush rather than drop
+   events when the buffer fills. */
+static void flush_events(struct input_event *evs, int *n)
+{
+    if (*n <= 0) return;
+    struct input_event syn = {0};
+    syn.type = EV_SYN;
+    syn.code = SYN_REPORT;
+    evs[(*n)++] = syn;
+    if (write(ui_fd, evs, (size_t)*n * sizeof(*evs)) < 0) { /* device gone */ }
+    *n = 0;
+}
+
+static void push_event(struct input_event *evs, int *n, const struct input_event *e)
+{
+    if (*n >= MAX_EVENTS - 8) flush_events(evs, n);
+    evs[(*n)++] = *e;
+}
+
 int main(void)
 {
     char path[PATH_MAX];
@@ -189,21 +209,19 @@ int main(void)
     struct input_event evs[MAX_EVENTS];
     int n = 0;
 
+    struct input_event buf[32];
     while (!quit) {
-        struct input_event e;
-        ssize_t r = read(dev_fd, &e, sizeof(e));
-        if (r != (ssize_t)sizeof(e)) {
+        /* evdev always returns whole events; read a batch per syscall. */
+        ssize_t r = read(dev_fd, buf, sizeof(buf));
+        if (r <= 0) {
             if (r < 0 && errno == EINTR) continue;
             break;
         }
+        int count = (int)(r / sizeof(buf[0]));
+        for (int j = 0; j < count; j++) {
+        struct input_event e = buf[j];
         if (e.type == EV_SYN && e.code == SYN_REPORT) {
-            for (int i = 0; i < n; i++)
-                if (write(ui_fd, &evs[i], sizeof(evs[i])) < 0) break;
-            struct input_event syn = {0};
-            syn.type = EV_SYN;
-            syn.code = SYN_REPORT;
-            if (write(ui_fd, &syn, sizeof(syn)) < 0) break;
-            n = 0;
+            flush_events(evs, &n);
             continue;
         }
         if (e.type == EV_KEY && e.code == KEY_LEFTSHIFT) shift_left = e.value > 0;
@@ -220,26 +238,26 @@ int main(void)
                     if (need_shift && !shift) {
                         struct input_event k = {0};
                         k.type = EV_KEY; k.code = KEY_LEFTSHIFT; k.value = 1;
-                        evs[n++] = k;
+                        push_event(evs, &n, &k);
                         injected = true; inj_shift = true;
                     }
                     if (need_ctrl && !ctrl) {
                         struct input_event k = {0};
                         k.type = EV_KEY; k.code = KEY_LEFTCTRL; k.value = 1;
-                        evs[n++] = k;
+                        push_event(evs, &n, &k);
                         injected = true; inj_ctrl = true;
                     }
                     if (suppress_shift) {
                         if (shift_left) {
                             struct input_event k = {0};
                             k.type = EV_KEY; k.code = KEY_LEFTSHIFT; k.value = 0;
-                            evs[n++] = k;
+                            push_event(evs, &n, &k);
                             suppressed_left = true;
                         }
                         if (shift_right) {
                             struct input_event k = {0};
                             k.type = EV_KEY; k.code = KEY_RIGHTSHIFT; k.value = 0;
-                            evs[n++] = k;
+                            push_event(evs, &n, &k);
                             suppressed_right = true;
                         }
                     }
@@ -247,17 +265,17 @@ int main(void)
                 }
                 struct input_event k = e;
                 k.code = out;
-                evs[n++] = k;
+                push_event(evs, &n, &k);
                 if (e.value == 0 && injected && injected_code == out) {
                     if (inj_shift) {
                         struct input_event s = {0};
                         s.type = EV_KEY; s.code = KEY_LEFTSHIFT; s.value = 0;
-                        evs[n++] = s;
+                        push_event(evs, &n, &s);
                     }
                     if (inj_ctrl) {
                         struct input_event s = {0};
                         s.type = EV_KEY; s.code = KEY_LEFTCTRL; s.value = 0;
-                        evs[n++] = s;
+                        push_event(evs, &n, &s);
                     }
                     /* Restore Shift only if it is still physically held;
                        otherwise a Shift released before this key would get
@@ -265,13 +283,13 @@ int main(void)
                     if (suppressed_left && shift_left) {
                         struct input_event s = {0};
                         s.type = EV_KEY; s.code = KEY_LEFTSHIFT; s.value = 1;
-                        evs[n++] = s;
+                        push_event(evs, &n, &s);
                     }
                     suppressed_left = false;
                     if (suppressed_right && shift_right) {
                         struct input_event s = {0};
                         s.type = EV_KEY; s.code = KEY_RIGHTSHIFT; s.value = 1;
-                        evs[n++] = s;
+                        push_event(evs, &n, &s);
                     }
                     suppressed_right = false;
                     injected = false; inj_shift = false; inj_ctrl = false;
@@ -279,9 +297,10 @@ int main(void)
                 }
             }
         } else {
-            evs[n++] = e;
+            push_event(evs, &n, &e);
         }
-        if (n >= MAX_EVENTS - 4) n = 0;
+        }
+        flush_events(evs, &n);
     }
 
     ioctl(dev_fd, EVIOCGRAB, 0);
