@@ -113,12 +113,17 @@ static int create_uinput(const unsigned long *ev, const unsigned long *key,
     return fd;
 }
 
-/* keycap -> US symbol. need_shift means an extra Shift press is required. */
-static bool remap(int code, bool shift, int *out, bool *need_shift)
+/* keycap -> US symbol / action. Extra modifiers are injected when needed. */
+static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_ctrl,
+                  bool *suppress_shift, bool *unicode)
 {
     *need_shift = false;
+    *need_ctrl = false;
+    *suppress_shift = false;
+    *unicode = false;
     switch (code) {
-    case KEY_ZENKAKUHANKAKU: *out = KEY_GRAVE; return true;        // ` ~
+    /* Zenkaku/Hankaku: toggle the input method (Ctrl+Space in fcitx/ibus) */
+    case KEY_ZENKAKUHANKAKU: *out = KEY_SPACE; *need_ctrl = true; return true;
     case KEY_2: if (shift) { *out = KEY_APOSTROPHE; *need_shift = true; } else *out = KEY_2; return true;
     case KEY_6: if (shift) { *out = KEY_7; *need_shift = true; } else *out = KEY_6; return true;
     case KEY_7: if (shift) *out = KEY_APOSTROPHE; else *out = KEY_7; return true;
@@ -128,9 +133,9 @@ static bool remap(int code, bool shift, int *out, bool *need_shift)
     case KEY_MINUS: if (shift) *out = KEY_EQUAL; else *out = KEY_MINUS; return true;
     case KEY_EQUAL: if (shift) { *out = KEY_GRAVE; *need_shift = true; }
                     else { *out = KEY_6; *need_shift = true; } return true;
-    case KEY_YEN: *out = KEY_BACKSLASH; *need_shift = true; return true;   // |
+    case KEY_YEN: *unicode = true; return true;                            /* ¥ U+00A5 */
     case KEY_RO: *out = KEY_BACKSLASH; return true;                        /* backslash */
-    case KEY_LEFTBRACE: if (shift) *out = KEY_GRAVE;
+    case KEY_LEFTBRACE: if (shift) { *out = KEY_GRAVE; *suppress_shift = true; }
                         else { *out = KEY_2; *need_shift = true; } return true; // @ `
     case KEY_RIGHTBRACE: *out = KEY_LEFTBRACE; return true;                // [ {
     case KEY_APOSTROPHE: if (shift) { *out = KEY_8; *need_shift = true; }
@@ -162,7 +167,9 @@ int main(void)
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGTERM, &sa, NULL);
 
-    bool shift = false, injected = false;
+    bool shift = false, ctrl = false, injected = false, inj_shift = false, inj_ctrl = false;
+    bool shift_left = false, shift_right = false, suppressed_left = false, suppressed_right = false;
+    bool unicode_active = false;
     int injected_code = -1;
     struct input_event evs[MAX_EVENTS];
     int n = 0;
@@ -184,28 +191,93 @@ int main(void)
             n = 0;
             continue;
         }
-        if (e.type == EV_KEY && (e.code == KEY_LEFTSHIFT || e.code == KEY_RIGHTSHIFT))
-            shift = e.value > 0;
+        if (e.type == EV_KEY && e.code == KEY_LEFTSHIFT) shift_left = e.value > 0;
+        if (e.type == EV_KEY && e.code == KEY_RIGHTSHIFT) shift_right = e.value > 0;
+        shift = shift_left || shift_right;
+        if (e.type == EV_KEY && (e.code == KEY_LEFTCTRL || e.code == KEY_RIGHTCTRL))
+            ctrl = e.value > 0;
 
         int out;
-        bool need_shift;
-        if (e.type == EV_KEY && remap(e.code, shift, &out, &need_shift)) {
-            if (e.value > 0 && need_shift && !shift) {
-                struct input_event s = {0};
-                s.type = EV_KEY; s.code = KEY_LEFTSHIFT; s.value = 1;
-                evs[n++] = s;
-                injected = true;
-                injected_code = out;
-            }
-            struct input_event k = e;
-            k.code = out;
-            evs[n++] = k;
-            if (e.value == 0 && injected && injected_code == out) {
-                struct input_event s = {0};
-                s.type = EV_KEY; s.code = KEY_LEFTSHIFT; s.value = 0;
-                evs[n++] = s;
-                injected = false;
-                injected_code = -1;
+        bool need_shift, need_ctrl, suppress_shift, unicode;
+        if (e.type == EV_KEY && remap(e.code, shift, &out, &need_shift, &need_ctrl, &suppress_shift, &unicode)) {
+            if (unicode) {
+                /* Ctrl+Shift+U, hex 00A5, Enter -> ¥ (GTK/Qt Unicode input) */
+                if (e.value > 0 && !unicode_active) {
+                    struct input_event k = {0};
+                    k.type = EV_KEY;
+#define KEYEV(c, v) do { k.code = (c); k.value = (v); evs[n++] = k; } while (0)
+#define TAP(c) do { KEYEV(c, 1); KEYEV(c, 0); } while (0)
+                    KEYEV(KEY_LEFTCTRL, 1);
+                    KEYEV(KEY_LEFTSHIFT, 1);
+                    TAP(KEY_U);
+                    KEYEV(KEY_LEFTSHIFT, 0);
+                    KEYEV(KEY_LEFTCTRL, 0);
+                    TAP(KEY_0); TAP(KEY_0); TAP(KEY_A); TAP(KEY_5); TAP(KEY_ENTER);
+#undef TAP
+#undef KEYEV
+                    unicode_active = true;
+                } else if (e.value == 0) {
+                    unicode_active = false;
+                }
+            } else {
+                if (e.value > 0) {
+                    if (need_shift && !shift) {
+                        struct input_event k = {0};
+                        k.type = EV_KEY; k.code = KEY_LEFTSHIFT; k.value = 1;
+                        evs[n++] = k;
+                        injected = true; inj_shift = true;
+                    }
+                    if (need_ctrl && !ctrl) {
+                        struct input_event k = {0};
+                        k.type = EV_KEY; k.code = KEY_LEFTCTRL; k.value = 1;
+                        evs[n++] = k;
+                        injected = true; inj_ctrl = true;
+                    }
+                    if (suppress_shift) {
+                        if (shift_left) {
+                            struct input_event k = {0};
+                            k.type = EV_KEY; k.code = KEY_LEFTSHIFT; k.value = 0;
+                            evs[n++] = k;
+                            suppressed_left = true;
+                        }
+                        if (shift_right) {
+                            struct input_event k = {0};
+                            k.type = EV_KEY; k.code = KEY_RIGHTSHIFT; k.value = 0;
+                            evs[n++] = k;
+                            suppressed_right = true;
+                        }
+                    }
+                    injected_code = out;
+                }
+                struct input_event k = e;
+                k.code = out;
+                evs[n++] = k;
+                if (e.value == 0 && injected && injected_code == out) {
+                    if (inj_shift) {
+                        struct input_event s = {0};
+                        s.type = EV_KEY; s.code = KEY_LEFTSHIFT; s.value = 0;
+                        evs[n++] = s;
+                    }
+                    if (inj_ctrl) {
+                        struct input_event s = {0};
+                        s.type = EV_KEY; s.code = KEY_LEFTCTRL; s.value = 0;
+                        evs[n++] = s;
+                    }
+                    if (suppressed_left) {
+                        struct input_event s = {0};
+                        s.type = EV_KEY; s.code = KEY_LEFTSHIFT; s.value = 1;
+                        evs[n++] = s;
+                        suppressed_left = false;
+                    }
+                    if (suppressed_right) {
+                        struct input_event s = {0};
+                        s.type = EV_KEY; s.code = KEY_RIGHTSHIFT; s.value = 1;
+                        evs[n++] = s;
+                        suppressed_right = false;
+                    }
+                    injected = false; inj_shift = false; inj_ctrl = false;
+                    injected_code = -1;
+                }
             }
         } else {
             evs[n++] = e;
