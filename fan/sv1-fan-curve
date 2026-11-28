@@ -88,15 +88,16 @@ while true; do
     cpu=$(read_cpu_temp); cpu=${cpu:-0}
     skin=$(read_skin_temp); skin=${skin:-0}
 
-    if [ "$cpu" -lt "$quiet_below" ]; then
-        # Cool enough: park the fan, ignore skin sensor noise.
+    # The skin sensor often runs hotter than the core; use the hotter of the
+    # two so raising the fan actually prevents throttling.
+    t=$cpu
+    [ "$skin" -gt "$t" ] && t=$skin
+
+    if [ "$t" -lt "$quiet_below" ]; then
         quiet=true
         speed=$quiet_speed
-        t=$cpu
     else
         quiet=false
-        t=$cpu
-        [ "$skin" -gt "$t" ] && t=$skin
         speed=$min_speed
         for p in $points; do
             th=${p%%:*}; sp=${p##*:}
