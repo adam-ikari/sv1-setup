@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        25%{?dist}
+Release:        26%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -107,12 +107,6 @@ install -D -p -m0644 audio/sv1-easyeffects.service \
 install -d %{buildroot}%{sv1_userunitdir}/default.target.wants
 ln -s ../sv1-easyeffects.service \
     %{buildroot}%{sv1_userunitdir}/default.target.wants/sv1-easyeffects.service
-/usr/local/bin/face-auth
-/usr/local/bin/face-enroll
-%config(noreplace) %{_sysconfdir}/face-auth.toml
-/usr/local/share/face-auth/w600k_mbf.onnx
-/usr/local/share/face-auth/version-slim-320.onnx
-/usr/local/share/face-auth/selinux/face_auth.te
 
 for u in wheelpad.service sv1-config-sync.service sv1-config-sync.path; do
     install -D -p -m0644 wheelpad/$u %{buildroot}%{sv1_userunitdir}/$u
@@ -180,6 +174,12 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_userunitdir}/default.target.wants/sv1-easyeffects.service
 %{_libexecdir}/sv1-wheelpad-go
 %config(noreplace) %{_sysconfdir}/wheelpad/config.toml
+/usr/local/bin/face-auth
+/usr/local/bin/face-enroll
+%config(noreplace) %{_sysconfdir}/face-auth.toml
+/usr/local/share/face-auth/w600k_mbf.onnx
+/usr/local/share/face-auth/version-slim-320.onnx
+/usr/local/share/face-auth/selinux/face_auth.te
 %{sv1_userunitdir}/sv1-touchpad.service
 %{sv1_userunitdir}/wheelpad.service
 %{sv1_userunitdir}/sv1-config-sync.service
@@ -230,6 +230,9 @@ done
 exit 0
 
 %changelog
+* Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-26
+- Move authFace file list entries into %files section
+
 * Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-25
 - Use a local build cache for the pinned face recognition model
 
