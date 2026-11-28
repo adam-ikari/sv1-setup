@@ -3,8 +3,9 @@
 # upgrade resets /usr/local/bin. No policy is hardcoded here.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-pkexec sh -c "cp '$HERE/bazzite-power/bazzite-power-state' /usr/local/bin/ && \
-              cp '$HERE/bazzite-power/sync-kde-to-logind' /usr/local/bin/ && \
+BIN="$HERE/../runtime/bin"
+pkexec sh -c "cp '$BIN/bazzite-power-state' /usr/local/bin/ && \
+              cp '$BIN/sync-kde-to-logind' /usr/local/bin/ && \
               chmod 755 /usr/local/bin/bazzite-power-state /usr/local/bin/sync-kde-to-logind && \
               semanage fcontext -a -t modules_object_t '/var/lib/sv1-acpi-call/.*\.ko' 2>/dev/null || \
                 semanage fcontext -m -t modules_object_t '/var/lib/sv1-acpi-call/.*\.ko'; \

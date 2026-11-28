@@ -1,0 +1,10 @@
+[package]
+name = "bazzite-power-state"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "State-driven KDE lid action arbitration for Bazzite"
+
+[dependencies]
+libc = "0.2"
+sha2 = "0.10"

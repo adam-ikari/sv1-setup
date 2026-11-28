@@ -22,7 +22,9 @@ DEPS=(
     kf6-kconfig-devel
     kf6-kcmutils-devel
     kf6-ki18n-devel
-    golang
+    gcc-c++
+    cargo
+    rust
 )
 
 dnf --setopt=zchunk=False clean all || true
@@ -31,13 +33,17 @@ dnf --setopt=zchunk=False --disablerepo=fedora-cisco-openh264 install -y --setop
 rm -rf /tmp/rpmbuild "/tmp/$NAME-$VERSION"
 mkdir -p /tmp/rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 cp -a "$SRC" "/tmp/$NAME-$VERSION"
-rm -rf "/tmp/$NAME-$VERSION/go/bin"
-
-# Build the Go helpers from source so no prebuilt binaries live in git.
-mkdir -p "/tmp/$NAME-$VERSION/go/bin"
-(cd "/tmp/$NAME-$VERSION/go" && \
-    CGO_ENABLED=0 go build -trimpath -o bin/sv1-fan-curve ./cmd/sv1-fan-curve && \
-    CGO_ENABLED=0 go build -trimpath -o bin/sv1-sync-config ./cmd/sv1-sync-config)
+# Build all self-developed runtime helpers from Rust source so no prebuilt
+# ELF files are committed to git.
+rm -rf "/tmp/$NAME-$VERSION/runtime/bin" /tmp/sv1-rust-target
+mkdir -p "/tmp/$NAME-$VERSION/runtime/bin"
+(cd "/tmp/$NAME-$VERSION/runtime" && \
+    CARGO_TARGET_DIR=/tmp/sv1-rust-target cargo build --release --locked)
+for bin in sv1-fan-curve sv1-sync-config jp106-remap sv1-keyboard-layout \
+           bazzite-power-state sync-kde-to-logind sv1-easyeffects-launcher; do
+    install -m0755 "/tmp/sv1-rust-target/release/$bin" \
+        "/tmp/$NAME-$VERSION/runtime/bin/$bin"
+done
 
 tar -C /tmp -czf "/tmp/rpmbuild/SOURCES/$NAME-$VERSION.tar.gz" "$NAME-$VERSION"
 

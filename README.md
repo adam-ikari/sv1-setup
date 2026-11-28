@@ -9,7 +9,7 @@
 - **[wheelpad-go](https://github.com/kuroiko0429/wheelpad-go)**（MIT，作者 kuroiko）：接管真实触摸板，把普通输入原样转发到 `LetsNote-Virtual-Pad`，环形滚动通过 `LetsNote-Virtual-Wheel` 发出，双指拖动通过 `LetsNote-Virtual-Drag` 发出。`wheelpad/two-finger-drag.patch` 是本机新增的双指拖动补丁。
 - **KDE 设置模块**：系统设置 → 输入设备 →「触摸板环形滚动」（环形滚动、双指拖动与速度、灵敏度、环形半径）和「SV1 内置键盘」（JP106 映射开关），两个独立页面。
 - **配置桥接**：`sv1-config-sync.path` 监视 `~/.config/sv1touchpadrc`，把设置换算后写入 `~/.config/wheelpad/config.toml` 并重启 `wheelpad.service`，即时生效。
-- **常驻组件**：`sv1-fan-curve` 与 `sv1-sync-config` 是静态 Go 程序，不启动外部命令；Go 的 D-Bus 依赖已 vendored，容器内构建无需联网。
+- **自研运行时（Rust）**：风扇曲线、配置同步、键盘映射代理与开关、电源状态与 logind 镜像全部改为 Rust；`Cargo.lock` 固定依赖版本，容器内构建。上游 `wheelpad-go` 与 `panafanpwr` 保持原样。
 - **电源管理**：上游 [panafanpwr](https://sr.ht/~szern/panafanpwr/) v0.4（GPL-3.0-or-later，源码 vendored 在 `power/panafanpwr/`，见 `NOTICE.md`）通过 `acpi_call` 写 EC，按 KDE/tuned-ppd 的电源配置切换 `perf`/`eco` 与风扇曲线。`acpi_call` 每次开机按当前内核从 `power/acpi_call-src/` 重编译，不产生内核版本相关的构建产物。
 
 早期自带的 C 代理守护进程已从包中移除；`udev/70-sv1-touchpad.rules` 只保留给 wheelpad-go 读真实触摸板的 uaccess 权限。
@@ -18,7 +18,7 @@
 
 ```bash
 cd ~/project/sv1-setup
-./image/build.sh rpm                 # 容器内按目标系统构建 RPM（Go 依赖已 vendored，可离线）
+./image/build.sh rpm                 # 容器内按目标系统构建 RPM（Cargo.lock 固定 Rust 依赖）
 sudo rpm-ostree install ./output/bazzite-sv1-tweaks-1.0.0-*.rpm
 sudo systemctl reboot
 ```
@@ -72,6 +72,23 @@ sv1-fan-calibrate --measure  # 在本机重新测量（安静环境）
 默认使用 **固件静音曲线**：平衡模式 = `eco` 功耗 + `quiet` 风扇曲线，空闲时风扇停转，负载时固件自动控制，且睡眠唤醒后自动恢复。这是最安静且温度安全的方案（同功耗下 `quiet` 比 `cool` 约高 10°C，但在 eco ~10W 限制下约 60°C）。
 
 `sv1-fan-curve.service` 是按电源档位区分的温度曲线：平衡档最低 10% 后随温度升，性能档最低 20% 且更激进，省电档交回固件静音曲线。配置在 `/etc/sv1-fan-curve.conf`，重装/升级后运行 `./fan/install.sh` 恢复（含 SELinux 标签）。手动转速 ≤2% 会被 EC 忽略并视为「交回自动曲线」。
+
+## 内置扬声器音效
+
+EasyEffects 作为分层包安装，SV1 预设 `SV1-Internal-Speakers` 由本包提供：
+
+- 25 Hz 高通、ISO226 响度补偿（-14 LUFS 参考）；
+- EQ：60 Hz +2 dB、250 Hz -1.5 dB、1.2 kHz +1 dB、3 kHz +2.5 dB、8 kHz +1 dB；
+- 温和压缩（2:1，-20 dB）与 -1 dB 限制器。
+
+系统设置 → 声音 →「SV1 音效增强」可开关开机自启并打开 EasyEffects 详细设置。预设位于 `/usr/share/easyeffects/output/sv1-setup/`，首次启动由 `sv1-easyeffects.service` 复制到用户配置。
+
+如果声音仍偏小，可先调整增益：
+
+```bash
+wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.75
+amixer -c 0 sset Speaker 80
+```
 
 ## 常用命令
 

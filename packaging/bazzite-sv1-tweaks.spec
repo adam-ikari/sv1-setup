@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        16%{?dist}
+Release:        17%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -16,6 +16,9 @@ Source0:        %{name}-%{version}.tar.gz
 %global sv1_unitdir %{_prefix}/lib/systemd/system
 
 BuildRequires:  gcc
+BuildRequires:  gcc-c++
+BuildRequires:  cargo
+BuildRequires:  rust
 BuildRequires:  make
 BuildRequires:  cmake
 BuildRequires:  extra-cmake-modules
@@ -65,19 +68,34 @@ install -D -p -m0644 udev/70-sv1-touchpad.rules %{buildroot}%{sv1_udevrulesdir}/
 # wheelpad-go and the KDE settings bridge
 install -D -p -m0755 wheelpad/bin/wheelpad-go %{buildroot}%{_libexecdir}/sv1-wheelpad-go
 install -D -p -m0755 wheelpad/sv1-wheelpad %{buildroot}%{_bindir}/sv1-wheelpad
-install -D -p -m0755 keyboard/sv1-keyboard-layout %{buildroot}%{_bindir}/sv1-keyboard-layout
-install -D -p -m0755 keyboard/jp106-remap.bin %{buildroot}%{_libexecdir}/sv1-jp106-remap
+install -D -p -m0755 runtime/bin/sv1-keyboard-layout %{buildroot}%{_bindir}/sv1-keyboard-layout
+install -D -p -m0755 runtime/bin/jp106-remap %{buildroot}%{_libexecdir}/sv1-jp106-remap
 install -D -p -m0644 keyboard/jp106-remap.service %{buildroot}%{sv1_unitdir}/jp106-remap.service
 install -D -p -m0644 keyboard/sv1-keyboard-apply.service %{buildroot}%{sv1_unitdir}/sv1-keyboard-apply.service
 install -D -p -m0644 keyboard/sv1-keyboard-apply.path %{buildroot}%{sv1_unitdir}/sv1-keyboard-apply.path
 install -d %{buildroot}%{sv1_unitdir}/paths.target.wants
 ln -s ../sv1-keyboard-apply.path %{buildroot}%{sv1_unitdir}/paths.target.wants/sv1-keyboard-apply.path
-install -D -p -m0755 go/bin/sv1-sync-config %{buildroot}%{_bindir}/sv1-sync-config
+install -D -p -m0755 runtime/bin/sv1-sync-config %{buildroot}%{_bindir}/sv1-sync-config
 install -D -p -m0755 fan/noise-calibrate.sh %{buildroot}%{_bindir}/sv1-fan-calibrate
-install -D -p -m0755 go/bin/sv1-fan-curve %{buildroot}%{_bindir}/sv1-fan-curve
+install -D -p -m0755 runtime/bin/sv1-fan-curve %{buildroot}%{_bindir}/sv1-fan-curve
 install -D -p -m0644 fan/sv1-fan-curve.conf %{buildroot}%{_sysconfdir}/sv1-fan-curve.conf
 install -D -p -m0644 fan/sv1-fan-curve.service %{buildroot}%{sv1_unitdir}/sv1-fan-curve.service
 install -D -p -m0644 wheelpad/config.toml %{buildroot}%{_sysconfdir}/wheelpad/config.toml
+
+# Rust power-state helpers keep the /usr/local paths used by Bazzite's
+# udev/acpid/service integration.
+install -D -p -m0755 runtime/bin/bazzite-power-state %{buildroot}/usr/local/bin/bazzite-power-state
+install -D -p -m0755 runtime/bin/sync-kde-to-logind %{buildroot}/usr/local/bin/sync-kde-to-logind
+
+# SV1 internal speaker enhancement (EasyEffects preset + headless autostart).
+install -D -p -m0644 audio/SV1-Internal-Speakers.json \
+    %{buildroot}%{_datadir}/easyeffects/output/sv1-setup/SV1-Internal-Speakers.json
+install -D -p -m0755 runtime/bin/sv1-easyeffects-launcher \
+    %{buildroot}%{_libexecdir}/sv1-easyeffects-launcher
+install -D -p -m0644 audio/sv1-easyeffects.service \
+    %{buildroot}%{sv1_userunitdir}/sv1-easyeffects.service
+ln -s ../sv1-easyeffects.service \
+    %{buildroot}%{sv1_userunitdir}/default.target.wants/sv1-easyeffects.service
 
 for u in wheelpad.service sv1-config-sync.service sv1-config-sync.path; do
     install -D -p -m0644 wheelpad/$u %{buildroot}%{sv1_userunitdir}/$u
@@ -98,6 +116,12 @@ install -D -p -m0644 power/panafanpwrd-ppd.service.d/override.conf \
 install -d %{buildroot}%{sv1_unitdir}/multi-user.target.wants
 ln -s ../sv1-acpi-call.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-acpi-call.service
 ln -s ../sv1-fan-curve.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
+/usr/local/bin/bazzite-power-state
+/usr/local/bin/sync-kde-to-logind
+%{_datadir}/easyeffects/output/sv1-setup/SV1-Internal-Speakers.json
+%{_libexecdir}/sv1-easyeffects-launcher
+%{sv1_userunitdir}/sv1-easyeffects.service
+%{sv1_userunitdir}/default.target.wants/sv1-easyeffects.service
 ln -s ../jp106-remap.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/jp106-remap.service
 
 install -d %{buildroot}%{_libexecdir}/sv1-power
@@ -150,6 +174,8 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{_datadir}/applications/kcm_sv1touchpad.desktop
 %{_libdir}/qt6/plugins/plasma/kcms/systemsettings/kcm_sv1keyboard.so
 %{_datadir}/applications/kcm_sv1keyboard.desktop
+%{_libdir}/qt6/plugins/plasma/kcms/systemsettings/kcm_sv1audio.so
+%{_datadir}/applications/kcm_sv1audio.desktop
 %{_bindir}/panafanpwr
 %{_bindir}/panafanpwrd
 %{_libexecdir}/sv1-power/panafanpwr.py
@@ -168,6 +194,9 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %changelog
+* Sat Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-17
+- Rewrite all self-developed runtime helpers in Rust; add SV1 speaker preset
+
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-16
 - Remove custom auto brightness daemon, KCM, config bridge and documentation
 

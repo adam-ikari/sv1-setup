@@ -3,3 +3,5 @@ output/
 kcm-build/
 *.rpm
 go/bin/
+runtime/target/
+runtime/bin/

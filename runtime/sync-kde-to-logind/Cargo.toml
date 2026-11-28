@@ -1,0 +1,9 @@
+[package]
+name = "sync-kde-to-logind"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "Disable direct logind lid actions for the state-driven power service"
+
+[dependencies]
+libc = "0.2"

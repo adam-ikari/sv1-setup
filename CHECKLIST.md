@@ -79,7 +79,16 @@ systemctl --user restart plasma-systemsettings.service 2>/dev/null || true
 - [ ] 先松开 Shift 后松开 ¥，不会卡住虚拟 Shift
 - [ ] USB/蓝牙外接键盘完全不受影响
 
-## 6. 三档电源与风扇
+## 6. 内置扬声器音效
+
+- [ ] 系统设置 → 声音 →「SV1 音效增强」存在。
+- [ ] 开关能启用/禁用 `sv1-easyeffects.service`。
+- [ ] 点击按钮能打开 EasyEffects。
+- [ ] EasyEffects 输出预设中有 `SV1-Internal-Speakers`。
+- [ ] 播放音频时 EasyEffects 显示处理生效，无明显破音。
+- [ ] 音效开关关闭后，EasyEffects 后台服务停止。
+
+## 7. 三档电源与风扇
 
 ### 平衡档
 

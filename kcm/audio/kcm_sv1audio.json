@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Name": "SV1 音效增强",
+        "Description": "内置扬声器 EasyEffects 音效预设与自启",
+        "Icon": "preferences-desktop-sound",
+        "License": "MIT",
+        "Authors": [ { "Name": "sv1-setup" } ],
+        "Category": "Hardware"
+    },
+    "X-KDE-System-Settings-Parent-Category": "input-devices",
+    "X-KDE-Weight": 40
+}

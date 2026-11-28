@@ -1,0 +1,13 @@
+[Unit]
+Description=SV1 internal speaker enhancement (EasyEffects)
+After=pipewire.service wireplumber.service
+Wants=pipewire.service
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/sv1-easyeffects-launcher
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
