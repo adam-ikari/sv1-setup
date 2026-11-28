@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Drive the fan by both CPU and chassis skin sensors. The effective value is
-# max(skin, cpu-15) so a warm palmrest raises the fan before the CPU gets hot;
-# CPU >= 90°C always forces full speed.
+# Temperature -> fan-speed curve with per-profile point sets.
+# The effective temperature is max(skin, cpu-15); CPU >= 95C forces 100%.
 set -u
 CONF=/etc/sv1-fan-curve.conf
 [ -r "$CONF" ] || exit 1
 # shellcheck source=/dev/null
 source "$CONF"
 
-cpu_file=$(ls /sys/devices/platform/coretemp.0/hwmon/hwmon*/temp1_input 2>/dev/null | head -1)
+cpu_file=$(ls /sys/devices/system/cpu/coretemp.0/hwmon/hwmon*/temp1_input 2>/dev/null | head -1)
+[ -n "$cpu_file" ] || cpu_file=$(ls /sys/devices/platform/coretemp.0/hwmon/hwmon*/temp1_input 2>/dev/null | head -1)
 
 read_temp() {
     local f=$1 v
@@ -17,9 +17,38 @@ read_temp() {
     printf '%s' "$((v / 1000))"
 }
 
+active_profile() {
+    gdbus call --system --dest org.freedesktop.UPower.PowerProfiles \
+        --object-path /org/freedesktop/UPower/PowerProfiles \
+        --method org.freedesktop.DBus.Properties.Get \
+        org.freedesktop.UPower.PowerProfiles ActiveProfile 2>/dev/null |
+        sed -n "s/.*<'\([^']*\)'>.*/\1/p"
+}
+
 last_speed=-1
 last_t=-999
 while true; do
+    profile=$(active_profile)
+    case "$profile" in
+        performance)
+            points=${POINTS_PERFORMANCE:-$POINTS}
+            min_speed=${MIN_PERFORMANCE:-20}
+            ;;
+        power-saver)
+            # Let the firmware's silent curve handle it; no override.
+            if [ "$last_speed" != -1 ]; then
+                panafanpwr fan-speed 0 >/dev/null 2>&1 || true
+                last_speed=-1
+            fi
+            sleep "$POLL"
+            continue
+            ;;
+        *)
+            points=${POINTS_BALANCED:-$POINTS}
+            min_speed=${MIN_BALANCED:-10}
+            ;;
+    esac
+
     cpu=$(read_temp "$cpu_file"); cpu=${cpu:-0}
     skin=0
     for z in /sys/class/thermal/thermal_zone*; do
@@ -33,12 +62,12 @@ while true; do
 
     t=$((skin > cpu - 15 ? skin : cpu - 15))
     [ "$t" -lt 0 ] && t=0
-    speed=${MIN_SPEED:-15}
-    for p in $POINTS; do
+    speed=$min_speed
+    for p in $points; do
         th=${p%%:*}; sp=${p##*:}
         [ "$t" -ge "$th" ] && speed=$sp
     done
-    [ "$cpu" -ge 90 ] && speed=100
+    [ "$cpu" -ge 95 ] && speed=100
     [ "$speed" -le "${MAX_SPEED:-100}" ] || speed=${MAX_SPEED:-100}
 
     if [ "$speed" != "$last_speed" ] && \

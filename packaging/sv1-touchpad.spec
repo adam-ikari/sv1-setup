@@ -4,7 +4,7 @@
 
 Name:           sv1-touchpad
 Version:        1.0.0
-Release:        19%{?dist}
+Release:        20%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -90,11 +90,13 @@ ln -s ../sv1-config-sync.path %{buildroot}%{sv1_userunitdir}/default.target.want
 install -D -p -m0755 power/sv1-acpi-call %{buildroot}%{_bindir}/sv1-acpi-call
 install -d %{buildroot}%{_datadir}/sv1-acpi-call
 cp -a power/acpi_call-src %{buildroot}%{_datadir}/sv1-acpi-call/src
-install -D -p -m0644 power/sv1-acpi-call.service %{buildroot}%{sv1_unitdir}/sv1-acpi-call.service
+install -D -p -m0644 power/sv1-acpi-call.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
+%{sv1_unitdir}/sv1-acpi-call.service
 install -D -p -m0644 power/panafanpwrd-ppd.service.d/override.conf \
     %{buildroot}%{sv1_unitdir}/panafanpwrd-ppd.service.d/override.conf
 install -d %{buildroot}%{sv1_unitdir}/multi-user.target.wants
 ln -s ../sv1-acpi-call.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-acpi-call.service
+ln -s ../sv1-fan-curve.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
 
 install -d %{buildroot}%{_libexecdir}/sv1-power
 install -m0644 power/panafanpwr/src/*.py %{buildroot}%{_libexecdir}/sv1-power/
@@ -160,6 +162,8 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %changelog
+* Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-20
+- Profile-aware fan curve with per-mode minimum speed
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-19
 - Default to firmware silent fan curve; custom curve is opt-in
 * Sat Nov 28 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-18

@@ -49,8 +49,8 @@ sudo systemctl reboot
 
 | 档位 | CPU (EPP) | 封装功耗 | 风扇 |
 | --- | --- | --- | --- |
-| 平衡（游戏/日常） | `balance_power`（适度限频，把功耗让给核显） | 解锁 28W | 固定 10% 最低转速，不停转 |
-| 性能（开发） | `performance`（全开） | 解锁 28W | 固件曲线 |
+| 平衡（游戏/日常） | `balance_power`（适度限频，把功耗让给核显） | 解锁 28W | 温度曲线，10% 起步 |
+| 性能（开发） | `performance`（全开） | 解锁 28W | 独立温度曲线，20% 起步 |
 | 省电 | `power` | eco ~10W | 静音曲线 |
 
 平衡档通过自定义 tuned 配置 `tuned/sv1-balanced-gaming` 实现（系统设置里仍显示「平衡」）。新装/升级后运行 `./tuned/install.sh` 安装该映射与配置。
@@ -70,7 +70,7 @@ sv1-fan-calibrate --measure  # 在本机重新测量（安静环境）
 
 默认使用 **固件静音曲线**：平衡模式 = `eco` 功耗 + `quiet` 风扇曲线，空闲时风扇停转，负载时固件自动控制，且睡眠唤醒后自动恢复。这是最安静且温度安全的方案（同功耗下 `quiet` 比 `cool` 约高 10°C，但在 eco ~10W 限制下约 60°C）。
 
-`sv1-fan-curve.service` 是可选的自定义温度曲线（默认不启用）。如需自己控制：`sudo systemctl enable --now sv1-fan-curve.service`，配置在 `/etc/sv1-fan-curve.conf`。手动转速 ≤2% 会被 EC 忽略并视为「交回自动曲线」，所以最低有效转速请设 ≥10%。
+`sv1-fan-curve.service` 是按电源档位区分的温度曲线：平衡档最低 10% 后随温度升，性能档最低 20% 且更激进，省电档交回固件静音曲线。配置在 `/etc/sv1-fan-curve.conf`，重装/升级后运行 `./fan/install.sh` 恢复（含 SELinux 标签）。手动转速 ≤2% 会被 EC 忽略并视为「交回自动曲线」。
 
 ## 常用命令
 
