@@ -123,8 +123,8 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
     *suppress_shift = false;
     *unicode = false;
     switch (code) {
-    /* Zenkaku/Hankaku: toggle the input method (Ctrl+Space in fcitx/ibus) */
-    case KEY_ZENKAKUHANKAKU: *out = KEY_SPACE; *need_ctrl = true; return true;
+    /* Zenkaku/Hankaku: pass through as the real Japanese full/half-width key */
+    case KEY_ZENKAKUHANKAKU: *out = KEY_ZENKAKUHANKAKU; return true;
     case KEY_2: if (shift) { *out = KEY_APOSTROPHE; *need_shift = true; } else *out = KEY_2; return true;
     case KEY_6: if (shift) { *out = KEY_7; *need_shift = true; } else *out = KEY_6; return true;
     case KEY_7: if (shift) *out = KEY_APOSTROPHE; else *out = KEY_7; return true;
@@ -134,7 +134,9 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
     case KEY_MINUS: if (shift) *out = KEY_EQUAL; else *out = KEY_MINUS; return true;
     case KEY_EQUAL: if (shift) { *out = KEY_GRAVE; *need_shift = true; }
                     else { *out = KEY_6; *need_shift = true; } return true;
-    case KEY_YEN: *unicode = true; return true;                            /* ¥ U+00A5 */
+    case KEY_YEN: if (shift) { *out = KEY_BACKSLASH; *need_shift = true; } /* | */
+                  else *unicode = true;                                   /* ¥ U+00A5 */
+                  return true;
     case KEY_MUHENKAN: *out = KEY_PAGEUP; return true;                     /* 無変換 */
     case KEY_HENKAN: *out = KEY_PAGEDOWN; return true;                     /* 変換 */
     case KEY_KATAKANAHIRAGANA: *out = KEY_VOICECOMMAND; return true;       /* かな -> voice input */
@@ -142,6 +144,9 @@ static bool remap(int code, bool shift, int *out, bool *need_shift, bool *need_c
     case KEY_LEFTBRACE: if (shift) { *out = KEY_GRAVE; *suppress_shift = true; }
                         else { *out = KEY_2; *need_shift = true; } return true; // @ `
     case KEY_RIGHTBRACE: *out = KEY_LEFTBRACE; return true;                // [ {
+    case KEY_SEMICOLON: if (shift) { *out = KEY_EQUAL; *need_shift = true; }  /* + */
+                        else *out = KEY_SEMICOLON;                             /* ; */
+                        return true;
     case KEY_APOSTROPHE: if (shift) { *out = KEY_8; *need_shift = true; }
                          else { *out = KEY_SEMICOLON; *need_shift = true; } return true; // : *
     case KEY_BACKSLASH: *out = KEY_RIGHTBRACE; return true;                // ] }
