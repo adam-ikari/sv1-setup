@@ -21,7 +21,6 @@ func main() {
 		return
 	}
 	syncTouchpad(home)
-	syncBrightness(home)
 }
 
 func syncTouchpad(home string) {
@@ -77,43 +76,6 @@ func syncTouchpad(home string) {
 	if old != j {
 		_ = os.WriteFile(flag, []byte(j+"\n"), 0644)
 	}
-}
-
-// syncBrightness feeds the auto-brightness KCM settings to the root daemon.
-// The flag is only rewritten when the values actually change: the daemon
-// re-reads it on mtime change, and needless writes would wake it up.
-func syncBrightness(home string) {
-	rc := filepath.Join(home, ".config", "sv1brightnessrc")
-	const flag = "/tmp/sv1-autobrightness-flag"
-
-	vals, err := readINI(rc)
-	if err != nil {
-		return
-	}
-	enabled := vals["Enabled"]
-	if enabled != "true" && enabled != "false" {
-		enabled = "true"
-	}
-	minPct := atoiDefault(vals["MinPercent"], 12)
-	maxPct := atoiDefault(vals["MaxPercent"], 100)
-	if minPct < 1 {
-		minPct = 1
-	}
-	if minPct > 100 {
-		minPct = 100
-	}
-	if maxPct < minPct {
-		maxPct = minPct
-	}
-	if maxPct > 100 {
-		maxPct = 100
-	}
-
-	want := fmt.Sprintf("enabled=%s\nmin=%d\nmax=%d\n", enabled, minPct, maxPct)
-	if b, err := os.ReadFile(flag); err == nil && string(b) == want {
-		return
-	}
-	_ = os.WriteFile(flag, []byte(want), 0644)
 }
 
 func readINI(path string) (map[string]string, error) {

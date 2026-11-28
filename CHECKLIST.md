@@ -4,7 +4,7 @@
 
 ## 1. 系统层与版本
 
-- [ ] `rpm-ostree status` 显示 `bazzite-sv1-tweaks-1.0.0-15.fc43`（或更高版本）。
+- [ ] `rpm-ostree status` 显示 `bazzite-sv1-tweaks-1.0.0-16.fc43`（或更高版本）。
 - [ ] 旧的 `sv1-touchpad` 分层已移除。
 - [ ] 系统升级或重启后设置仍然保留。
 
@@ -15,7 +15,6 @@ rpm-ostree status
 ## 2. 后台服务
 
 - [ ] `sv1-fan-curve.service`：`active`
-- [ ] `sv1-autobrightness.service`：`active`
 - [ ] `jp106-remap.service`：`active`
 - [ ] `sv1-acpi-call.service`：`active`
 - [ ] `panafanpwrd-ppd.service`：`active`
@@ -23,15 +22,14 @@ rpm-ostree status
 - [ ] 用户路径服务 `sv1-config-sync.path`：`active`
 
 ```bash
-systemctl is-active sv1-fan-curve sv1-autobrightness jp106-remap \
-  sv1-acpi-call panafanpwrd-ppd
+systemctl is-active sv1-fan-curve jp106-remap sv1-acpi-call panafanpwrd-ppd
 systemctl --user is-active wheelpad sv1-config-sync.path
 ```
 
 异常时查看日志：
 
 ```bash
-journalctl -u sv1-fan-curve -u sv1-autobrightness -u jp106-remap -b --no-pager
+journalctl -u sv1-fan-curve -u jp106-remap -b --no-pager
 journalctl --user -u wheelpad -b --no-pager
 ```
 
@@ -50,8 +48,6 @@ journalctl --user -u wheelpad -b --no-pager
 - [ ] 系统设置 → 输入设备 →「触摸板环形滚动」存在。
 - [ ] 环形灵敏度、双指拖动开关/速度可调，修改后立即生效。
 - [ ] 系统设置 → 键盘 →「SV1 内置键盘」存在。
-- [ ] 系统设置 → 显示与监视器 →「SV1 自动亮度」存在。
-- [ ] 自动亮度开关、最低/最高亮度可调。
 
 如果页面缺失或文字未更新：
 
@@ -77,35 +73,7 @@ systemctl --user restart plasma-systemsettings.service 2>/dev/null || true
 - [ ] 先松开 Shift 后松开 ¥，不会卡住虚拟 Shift
 - [ ] USB/蓝牙外接键盘完全不受影响
 
-## 6. 自动亮度
-
-- [ ] 环境光传感器能被识别：
-
-  ```bash
-  for d in /sys/bus/iio/devices/iio:device*; do
-    printf '%s ' "$d"; cat "$d/name"
-  done
-  ```
-
-  应看到 `acpi-als`。
-
-- [ ] 遮住屏幕上方传感器时亮度逐渐降低。
-- [ ] 用手电筒照射时亮度逐渐升高。
-- [ ] 变化平滑，没有明显跳变或闪烁。
-- [ ] 传感器约 2 秒采样一次；亮度过渡约 1.5 秒。
-- [ ] 手动拖亮度滑块后，自动亮度暂停约 60 秒。
-- [ ] 屏幕空闲变暗/关闭时，自动亮度不抢回控制。
-- [ ] 关闭 KCM 开关后，服务不再写亮度。
-- [ ] 服务内存约 2.5 MB，CPU 接近空闲。
-
-手动观察传感器：
-
-```bash
-watch -n 0.5 'for d in /sys/bus/iio/devices/iio:device*; do \
-  [ "$(cat "$d/name")" = acpi-als ] && cat "$d/in_illuminance_raw"; done'
-```
-
-## 7. 三档电源与风扇
+## 6. 三档电源与风扇
 
 ### 平衡档
 
@@ -136,7 +104,7 @@ systemctl status sv1-fan-curve --no-pager
 cat /etc/sv1-fan-curve.conf
 ```
 
-## 8. Windows Hello / authFace
+## 7. Windows Hello / authFace
 
 - [ ] 应用菜单能搜索到 **Face Authentication Settings**（独立 GTK 应用，不在 KDE 系统设置内）。
 - [ ] GUI 能看到红外摄像头预览。
@@ -157,19 +125,17 @@ face-auth --verify chenzhaodi
 - `/etc/pam.d/sudo.face-auth.bak`
 - `/etc/pam.d/kde.face-auth.bak`
 
-## 9. 性能基线
+## 8. 性能基线
 
 - [ ] `sv1-fan-curve` 每分钟 CPU 时间约 0.07 秒或更低。
-- [ ] `sv1-autobrightness` 每分钟 CPU 时间约 0.15 秒或更低。
-- [ ] `sv1-autobrightness` RSS 约 2.5 MB。
 - [ ] 配置没有变化时，`sv1-sync-config` 不重启 wheelpad、不重写 TOML。
 - [ ] 键盘代理没有丢键，连续输入正常。
 
 ```bash
-systemd-cgtop -b | grep -E 'sv1-fan|sv1-auto|jp106'
+systemd-cgtop -b | grep -E 'sv1-fan|jp106'
 ```
 
-## 10. 回滚
+## 9. 回滚
 
 如果新版本异常，可以在 GRUB 中选择上一个 OSTree 部署：
 

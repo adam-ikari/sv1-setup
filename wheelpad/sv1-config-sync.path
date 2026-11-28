@@ -5,7 +5,6 @@ Description=Watch SV1 KCM settings
 # PathChanged maps to IN_CLOSE_WRITE: KConfig writes the file several times
 # per save, and PathModified would trigger one sync per intermediate write.
 PathChanged=%h/.config/sv1touchpadrc
-PathChanged=%h/.config/sv1brightnessrc
 Unit=sv1-config-sync.service
 
 [Install]

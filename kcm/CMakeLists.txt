@@ -21,4 +21,3 @@ target_link_libraries(kcm_sv1touchpad PRIVATE
 )
 
 add_subdirectory(keyboard)
-add_subdirectory(brightness)
