@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        26%{?dist}
+Release:        27%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -85,17 +85,17 @@ install -D -p -m0644 wheelpad/config.toml %{buildroot}%{_sysconfdir}/wheelpad/co
 
 # authFace (same layer): binaries and pinned models are built/downloaded in
 # the container; user face templates in /var/lib/face-auth are never touched.
-install -D -p -m0755 authface/bin/face-auth %{buildroot}/usr/local/bin/face-auth
-install -D -p -m0755 authface/bin/face-enroll %{buildroot}/usr/local/bin/face-enroll
+install -D -p -m0755 authface/bin/face-auth %{buildroot}%{_bindir}/face-auth
+install -D -p -m0755 authface/bin/face-enroll %{buildroot}%{_bindir}/face-enroll
 install -D -p -m0644 authface/config/face-auth.toml.example %{buildroot}%{_sysconfdir}/face-auth.toml
-install -D -p -m0644 authface/models/w600k_mbf.onnx %{buildroot}/usr/local/share/face-auth/w600k_mbf.onnx
-install -D -p -m0644 authface/models/version-slim-320.onnx %{buildroot}/usr/local/share/face-auth/version-slim-320.onnx
-install -D -p -m0644 authface/selinux/face-auth.te %{buildroot}/usr/local/share/face-auth/selinux/face_auth.te
+install -D -p -m0644 authface/models/w600k_mbf.onnx %{buildroot}%{_datadir}/face-auth/w600k_mbf.onnx
+install -D -p -m0644 authface/models/version-slim-320.onnx %{buildroot}%{_datadir}/face-auth/version-slim-320.onnx
+install -D -p -m0644 authface/selinux/face-auth.te %{buildroot}%{_datadir}/face-auth/selinux/face_auth.te
 
 # Rust power-state helpers keep the /usr/local paths used by Bazzite's
 # udev/acpid/service integration.
-install -D -p -m0755 runtime/bin/bazzite-power-state %{buildroot}/usr/local/bin/bazzite-power-state
-install -D -p -m0755 runtime/bin/sync-kde-to-logind %{buildroot}/usr/local/bin/sync-kde-to-logind
+install -D -p -m0755 runtime/bin/bazzite-power-state %{buildroot}%{_bindir}/bazzite-power-state
+install -D -p -m0755 runtime/bin/sync-kde-to-logind %{buildroot}%{_bindir}/sync-kde-to-logind
 
 # SV1 internal speaker enhancement (EasyEffects preset + headless autostart).
 install -D -p -m0644 audio/SV1-Internal-Speakers.json \
@@ -166,20 +166,20 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %config(noreplace) %{_sysconfdir}/sv1-fan-curve.conf
 %{sv1_unitdir}/sv1-fan-curve.service
 %{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
-/usr/local/bin/bazzite-power-state
-/usr/local/bin/sync-kde-to-logind
+%{_bindir}/bazzite-power-state
+%{_bindir}/sync-kde-to-logind
 %{_datadir}/easyeffects/output/sv1-setup/SV1-Internal-Speakers.json
 %{_libexecdir}/sv1-easyeffects-launcher
 %{sv1_userunitdir}/sv1-easyeffects.service
 %{sv1_userunitdir}/default.target.wants/sv1-easyeffects.service
 %{_libexecdir}/sv1-wheelpad-go
 %config(noreplace) %{_sysconfdir}/wheelpad/config.toml
-/usr/local/bin/face-auth
-/usr/local/bin/face-enroll
+%{_bindir}/face-auth
+%{_bindir}/face-enroll
 %config(noreplace) %{_sysconfdir}/face-auth.toml
-/usr/local/share/face-auth/w600k_mbf.onnx
-/usr/local/share/face-auth/version-slim-320.onnx
-/usr/local/share/face-auth/selinux/face_auth.te
+%{_datadir}/face-auth/w600k_mbf.onnx
+%{_datadir}/face-auth/version-slim-320.onnx
+%{_datadir}/face-auth/selinux/face_auth.te
 %{sv1_userunitdir}/sv1-touchpad.service
 %{sv1_userunitdir}/wheelpad.service
 %{sv1_userunitdir}/sv1-config-sync.service
@@ -211,6 +211,14 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %post
+# Keep the /usr/local paths used by existing PAM, udev/acpid and authFace
+# defaults without having the package own /usr/local in an OSTree layer.
+mkdir -p /usr/local/bin /usr/local/share
+for name in bazzite-power-state sync-kde-to-logind face-auth face-enroll; do
+    ln -sf "/usr/bin/$name" "/usr/local/bin/$name"
+done
+[ -e /usr/local/share/face-auth ] || ln -sf /usr/share/face-auth /usr/local/share/face-auth
+
 # Idempotent PAM integration, matching authFace's deployment semantics.
 for service in sudo kde; do
     conf="/etc/pam.d/$service"
@@ -230,6 +238,9 @@ done
 exit 0
 
 %changelog
+* Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-27
+- Install binaries under /usr with /usr/local compatibility symlinks
+
 * Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-26
 - Move authFace file list entries into %files section
 

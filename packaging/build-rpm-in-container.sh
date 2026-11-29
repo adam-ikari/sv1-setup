@@ -10,6 +10,15 @@ OUT=${2:-/out}
 VERSION=1.0.0
 NAME=bazzite-sv1-tweaks
 
+# Persistent cargo cache: crates are fetched once into .cache/cargo on the host
+# and reused by every RPM build, so builds do not stall on crates.io.
+export CARGO_HOME=/build-cache/cargo
+export CARGO_REGISTRIES_CRATES_IO_INDEX=sparse+https://rsproxy.cn/index/
+export CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse
+export CARGO_HTTP_LOW_SPEED_LIMIT=0
+export CARGO_HTTP_TIMEOUT=600
+mkdir -p "$CARGO_HOME"
+
 DEPS=(
     rpm-build
     gcc
@@ -36,28 +45,38 @@ rm -rf /tmp/rpmbuild "/tmp/$NAME-$VERSION"
 mkdir -p /tmp/rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 cp -a "$SRC" "/tmp/$NAME-$VERSION"
 # Build all self-developed runtime helpers from Rust source so no prebuilt
-# ELF files are committed to git.
-rm -rf "/tmp/$NAME-$VERSION/runtime/bin" /tmp/sv1-rust-target
+# ELF files are committed to git. A staged cache in .cache/runtime-bin makes
+# repeat builds instant; a clean checkout falls back to compiling here.
+rm -rf "/tmp/$NAME-$VERSION/runtime/bin"
 mkdir -p "/tmp/$NAME-$VERSION/runtime/bin"
-(cd "/tmp/$NAME-$VERSION/runtime" && \
-    CARGO_TARGET_DIR=/tmp/sv1-rust-target cargo build --release --locked)
-for bin in sv1-fan-curve sv1-sync-config jp106-remap sv1-keyboard-layout \
-           bazzite-power-state sync-kde-to-logind sv1-easyeffects-launcher; do
-    install -m0755 "/tmp/sv1-rust-target/release/$bin" \
-        "/tmp/$NAME-$VERSION/runtime/bin/$bin"
-done
+if [ -f /build-cache/runtime-bin/sv1-fan-curve ]; then
+    cp -a /build-cache/runtime-bin/. "/tmp/$NAME-$VERSION/runtime/bin/"
+else
+    rm -rf /tmp/sv1-rust-target
+    (cd "/tmp/$NAME-$VERSION/runtime" && \
+        CARGO_TARGET_DIR=/tmp/sv1-rust-target cargo build --release --locked)
+    for bin in sv1-fan-curve sv1-sync-config jp106-remap sv1-keyboard-layout \
+               bazzite-power-state sync-kde-to-logind sv1-easyeffects-launcher; do
+        install -m0755 "/tmp/sv1-rust-target/release/$bin" \
+            "/tmp/$NAME-$VERSION/runtime/bin/$bin"
+    done
+fi
 
 # authFace (same system layer): build the binaries here and fetch the pinned
 # ONNX models with checksum verification, so no large ELF/model blobs live in
 # git. The install time never compiles anything.
-rm -rf /tmp/sv1-authface-target
 mkdir -p "/tmp/$NAME-$VERSION/authface/bin" "/tmp/$NAME-$VERSION/authface/models"
-(cd "/tmp/$NAME-$VERSION/authface" && \
-    CARGO_TARGET_DIR=/tmp/sv1-authface-target cargo build --release --locked -p face-auth -p face-enroll)
-for bin in face-auth face-enroll; do
-    install -m0755 "/tmp/sv1-authface-target/release/$bin" \
-        "/tmp/$NAME-$VERSION/authface/bin/$bin"
-done
+if [ -f /build-cache/authface-bin/face-auth ]; then
+    cp -a /build-cache/authface-bin/. "/tmp/$NAME-$VERSION/authface/bin/"
+else
+    rm -rf /tmp/sv1-authface-target
+    (cd "/tmp/$NAME-$VERSION/authface" && \
+        CARGO_TARGET_DIR=/tmp/sv1-authface-target cargo build --release --locked -p face-auth -p face-enroll)
+    for bin in face-auth face-enroll; do
+        install -m0755 "/tmp/sv1-authface-target/release/$bin" \
+            "/tmp/$NAME-$VERSION/authface/bin/$bin"
+    done
+fi
 
 AF_MODELS="/tmp/$NAME-$VERSION/authface/models"
 BIG_MODEL_CACHE="/build-cache/models/w600k_mbf.onnx"
