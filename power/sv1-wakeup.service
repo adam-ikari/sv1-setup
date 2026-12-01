@@ -1,0 +1,10 @@
+[Unit]
+Description=Apply SV1 s2idle wake policy (keyboard wakes, lid/USB do not)
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/sv1-wakeup
+
+[Install]
+WantedBy=multi-user.target

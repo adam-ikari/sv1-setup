@@ -17,12 +17,13 @@ rpm-ostree status
 - [ ] `sv1-fan-curve.service`：`active`
 - [ ] `jp106-remap.service`：`active`
 - [ ] `sv1-acpi-call.service`：`active`
+- [ ] `sv1-wakeup.service`：`active`
 - [ ] `panafanpwrd-ppd.service`：`active`
 - [ ] 用户服务 `wheelpad.service`：`active`
 - [ ] 用户路径服务 `sv1-config-sync.path`：`active`
 
 ```bash
-systemctl is-active sv1-fan-curve jp106-remap sv1-acpi-call panafanpwrd-ppd
+systemctl is-active sv1-fan-curve jp106-remap sv1-acpi-call sv1-wakeup panafanpwrd-ppd
 systemctl --user is-active wheelpad sv1-config-sync.path
 ```
 
@@ -119,9 +120,31 @@ systemctl status sv1-fan-curve --no-pager
 cat /etc/sv1-fan-curve.conf
 ```
 
+### 睡眠与唤醒
+
+这台机器的固件只把盖子（LID0）暴露为 ACPI 唤醒源，而且开/合共用同一条 GPE，无法只保留“开盖唤醒”。为避免「菜单睡眠 → 合盖 → 被唤醒 → 放进包里过热」：
+
+- [ ] `LID0` 唤醒为 `disabled`。
+- [ ] 内置键盘 `serio0` 唤醒为 `enabled`。
+- [ ] 所有 USB 设备和 xHCI 控制器唤醒为 `disabled`。
+- [ ] 菜单 → 睡眠 → 合盖，机器保持睡眠，不会被合盖唤醒。
+- [ ] 开盖后按一次内置键盘任意键即可唤醒。
+- [ ] 醒着时合盖会正常进入睡眠。
+
+```bash
+cat /sys/bus/platform/devices/PNP0C0D:00/power/wakeup
+cat /sys/bus/serio/devices/serio0/power/wakeup
+for d in /sys/bus/usb/devices/*/power/wakeup; do cat "$d"; done
+systemctl status sv1-wakeup --no-pager
+```
+
+电源键与插电在 s2idle 下不是有效唤醒源（固件未注册 `_PRW`），按固件限制处理，不修改固件。
+
 ## 7. Windows Hello / authFace
 
-- [ ] 应用菜单能搜索到 **Face Authentication Settings**（独立 GTK 应用，不在 KDE 系统设置内）。
+- [ ] 系统设置 →「安全与隐私」→「SV1 人脸识别」存在。
+- [ ] 该页能显示当前用户，并提供「录入 / 重新录入」「测试识别」「高级设置」。
+- [ ] 应用菜单仍能搜索到 **Face Authentication Settings**（高级设置用的独立 GTK 应用）。
 - [ ] GUI 能看到红外摄像头预览。
 - [ ] GUI 的 Enroll / Improve Matching / Test 可用。
 - [ ] `sudo` 可以通过人脸认证。

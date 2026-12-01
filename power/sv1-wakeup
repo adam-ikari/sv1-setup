@@ -1,0 +1,45 @@
+#!/bin/sh
+# SV1 s2idle wake policy.
+#
+# The CF-SV1 firmware exposes the lid (LID0) as the only ACPI wake source and
+# does not declare the power button for s2idle. The internal i8042 keyboard
+# (serio0) can be enabled at runtime and is a reliable wake source, so use it
+# instead of the lid. Touchpad-only is not enough on this machine.
+#
+# External USB devices must never wake the machine: a USB wake can resume the
+# system unexpectedly (for example from a hub or dock) and is hard to diagnose.
+set -u
+
+# The lid must never wake the machine: closing an already suspended laptop
+# would resume it, and with HandleLidSwitch=ignore it then runs at full power
+# inside a bag. Wake with the internal keyboard instead.
+for dev in /sys/bus/platform/devices/PNP0C0D:*/power/wakeup; do
+    [ -f "$dev" ] || continue
+    echo disabled >"$dev" 2>/dev/null || true
+done
+
+# Enable the internal keyboard as a wake source.
+for dev in /sys/bus/serio/devices/serio*/power/wakeup; do
+    [ -f "$dev" ] || continue
+    case "$dev" in
+        */serio0/power/wakeup) echo enabled >"$dev" 2>/dev/null || true ;;
+    esac
+done
+
+# Disable wakeup on every USB device, root hub and host controller.
+for dev in /sys/bus/usb/devices/*/power/wakeup; do
+    [ -f "$dev" ] || continue
+    echo disabled >"$dev" 2>/dev/null || true
+done
+
+for dev in /sys/bus/pci/devices/*; do
+    [ -f "$dev/power/wakeup" ] || continue
+    class=$(cat "$dev/class" 2>/dev/null) || continue
+    case "$class" in
+        0x0c0300|0x0c0310|0x0c0320|0x0c0330|0x0c0340)
+            echo disabled >"$dev/power/wakeup" 2>/dev/null || true
+            ;;
+    esac
+done
+
+exit 0

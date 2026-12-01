@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        27%{?dist}
+Release:        30%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -87,6 +87,11 @@ install -D -p -m0644 wheelpad/config.toml %{buildroot}%{_sysconfdir}/wheelpad/co
 # the container; user face templates in /var/lib/face-auth are never touched.
 install -D -p -m0755 authface/bin/face-auth %{buildroot}%{_bindir}/face-auth
 install -D -p -m0755 authface/bin/face-enroll %{buildroot}%{_bindir}/face-enroll
+install -D -p -m0755 authface/bin/face-auth-gtk %{buildroot}%{_bindir}/face-auth-gtk
+install -D -p -m0644 authface/data/com.github.pfalkingham.face-auth-gtk.desktop \
+    %{buildroot}%{_datadir}/applications/com.github.pfalkingham.face-auth-gtk.desktop
+install -D -p -m0644 authface/data/com.github.pfalkingham.face-auth-gtk.svg \
+    %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/com.github.pfalkingham.face-auth-gtk.svg
 install -D -p -m0644 authface/config/face-auth.toml.example %{buildroot}%{_sysconfdir}/face-auth.toml
 install -D -p -m0644 authface/models/w600k_mbf.onnx %{buildroot}%{_datadir}/face-auth/w600k_mbf.onnx
 install -D -p -m0644 authface/models/version-slim-320.onnx %{buildroot}%{_datadir}/face-auth/version-slim-320.onnx
@@ -122,10 +127,15 @@ install -D -p -m0755 power/sv1-acpi-call %{buildroot}%{_bindir}/sv1-acpi-call
 install -d %{buildroot}%{_datadir}/sv1-acpi-call
 cp -a power/acpi_call-src %{buildroot}%{_datadir}/sv1-acpi-call/src
 install -D -p -m0644 power/sv1-acpi-call.service %{buildroot}%{sv1_unitdir}/sv1-acpi-call.service
+install -D -p -m0755 power/sv1-wakeup %{buildroot}%{_bindir}/sv1-wakeup
+install -D -p -m0644 power/sv1-wakeup.service %{buildroot}%{sv1_unitdir}/sv1-wakeup.service
+install -D -p -m0755 power/sv1-wakeup.hook \
+    %{buildroot}%{_prefix}/lib/systemd/system-sleep/50-sv1-wakeup
 install -D -p -m0644 power/panafanpwrd-ppd.service.d/override.conf \
     %{buildroot}%{sv1_unitdir}/panafanpwrd-ppd.service.d/override.conf
 install -d %{buildroot}%{sv1_unitdir}/multi-user.target.wants
 ln -s ../sv1-acpi-call.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-acpi-call.service
+ln -s ../sv1-wakeup.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-wakeup.service
 ln -s ../sv1-fan-curve.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
 ln -s ../jp106-remap.service %{buildroot}%{sv1_unitdir}/multi-user.target.wants/jp106-remap.service
 
@@ -176,6 +186,9 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %config(noreplace) %{_sysconfdir}/wheelpad/config.toml
 %{_bindir}/face-auth
 %{_bindir}/face-enroll
+%{_bindir}/face-auth-gtk
+%{_datadir}/applications/com.github.pfalkingham.face-auth-gtk.desktop
+%{_datadir}/icons/hicolor/scalable/apps/com.github.pfalkingham.face-auth-gtk.svg
 %config(noreplace) %{_sysconfdir}/face-auth.toml
 %{_datadir}/face-auth/w600k_mbf.onnx
 %{_datadir}/face-auth/version-slim-320.onnx
@@ -193,11 +206,17 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{_datadir}/applications/kcm_sv1keyboard.desktop
 %{_libdir}/qt6/plugins/plasma/kcms/systemsettings/kcm_sv1audio.so
 %{_datadir}/applications/kcm_sv1audio.desktop
+%{_libdir}/qt6/plugins/plasma/kcms/systemsettings/kcm_sv1face.so
+%{_datadir}/applications/kcm_sv1face.desktop
 %{_bindir}/panafanpwr
 %{_bindir}/panafanpwrd
 %{_libexecdir}/sv1-power/panafanpwr.py
 %{_libexecdir}/sv1-power/panafanpwrd.py
 %{_bindir}/sv1-acpi-call
+%{_bindir}/sv1-wakeup
+%{sv1_unitdir}/sv1-wakeup.service
+%{sv1_unitdir}/multi-user.target.wants/sv1-wakeup.service
+%{_prefix}/lib/systemd/system-sleep/50-sv1-wakeup
 %{_datadir}/sv1-acpi-call/src/
 %{sv1_unitdir}/sv1-acpi-call.service
 %{sv1_unitdir}/multi-user.target.wants/sv1-acpi-call.service
@@ -238,6 +257,16 @@ done
 exit 0
 
 %changelog
+* Tue Dec 01 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-30
+- Add a KDE System Settings page for face unlock (enroll, test, advanced)
+
+* Tue Dec 01 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-29
+- Ship the authFace GTK settings application and desktop entry
+
+* Tue Dec 01 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-28
+- Wake from s2idle with the internal keyboard; never with lid or USB
+- Re-apply the wake policy before every suspend, not only at boot
+
 * Sun Nov 29 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-27
 - Install binaries under /usr with /usr/local compatibility symlinks
 

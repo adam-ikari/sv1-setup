@@ -36,10 +36,16 @@ DEPS=(
     rust
     unzip
     curl
+    gtk4-devel
+    libadwaita-devel
 )
 
-dnf --setopt=zchunk=False clean all || true
-dnf --setopt=zchunk=False --disablerepo=fedora-cisco-openh264 install -y --setopt=install_weak_deps=False "${DEPS[@]}"
+DNF_CACHE=/build-cache/libdnf5
+mkdir -p "$DNF_CACHE"
+dnf --setopt=cachedir="$DNF_CACHE" --setopt=keepcache=True --setopt=zchunk=False \
+    makecache || true
+dnf --setopt=cachedir="$DNF_CACHE" --setopt=keepcache=True --setopt=zchunk=False \
+    --disablerepo=fedora-cisco-openh264 install -y --setopt=install_weak_deps=False "${DEPS[@]}"
 
 rm -rf /tmp/rpmbuild "/tmp/$NAME-$VERSION"
 mkdir -p /tmp/rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
@@ -66,16 +72,21 @@ fi
 # ONNX models with checksum verification, so no large ELF/model blobs live in
 # git. The install time never compiles anything.
 mkdir -p "/tmp/$NAME-$VERSION/authface/bin" "/tmp/$NAME-$VERSION/authface/models"
-if [ -f /build-cache/authface-bin/face-auth ]; then
+if [ -f /build-cache/authface-bin/face-auth ] && \
+   [ -f /build-cache/authface-bin/face-auth-gtk ]; then
     cp -a /build-cache/authface-bin/. "/tmp/$NAME-$VERSION/authface/bin/"
 else
     rm -rf /tmp/sv1-authface-target
     (cd "/tmp/$NAME-$VERSION/authface" && \
-        CARGO_TARGET_DIR=/tmp/sv1-authface-target cargo build --release --locked -p face-auth -p face-enroll)
-    for bin in face-auth face-enroll; do
+        CARGO_TARGET_DIR=/tmp/sv1-authface-target cargo build --release --locked \
+            -p face-auth -p face-enroll -p face-auth-gtk)
+    for bin in face-auth face-enroll face-auth-gtk; do
         install -m0755 "/tmp/sv1-authface-target/release/$bin" \
             "/tmp/$NAME-$VERSION/authface/bin/$bin"
     done
+    # Write the built binaries back so the next build can skip compilation.
+    mkdir -p /build-cache/authface-bin
+    cp -a "/tmp/$NAME-$VERSION/authface/bin/." /build-cache/authface-bin/
 fi
 
 AF_MODELS="/tmp/$NAME-$VERSION/authface/models"

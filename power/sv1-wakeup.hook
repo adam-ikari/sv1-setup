@@ -1,0 +1,11 @@
+#!/bin/sh
+# Re-apply the SV1 wake policy around suspend.
+#
+# The i8042 keyboard wake flag and the ACPI lid wake flag are reset by the
+# firmware on some boots, so applying them only once at boot is not enough.
+# systemd-sleep runs this before the kernel arms wake sources, which is the
+# last reliable point to set the policy.
+case "${1:-}" in
+    pre|post) exec /usr/bin/sv1-wakeup ;;
+esac
+exit 0

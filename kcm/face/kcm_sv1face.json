@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "SV1 人脸识别",
+        "Description": "红外人脸解锁的录入、测试与设置入口",
+        "Icon": "face-smile",
+        "License": "MIT",
+        "Authors": [ { "Name": "sv1-setup" } ],
+        "Category": "Hardware"
+    },
+    "X-KDE-System-Settings-Parent-Category": "security-privacy",
+    "X-KDE-Weight": 30,
+    "X-KDE-Keywords": "face,face unlock,biometric,人脸,刷脸,解锁,生物识别"
+}
