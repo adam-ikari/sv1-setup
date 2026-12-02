@@ -19,7 +19,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const KDE_PATH_MARKER: &str = "/etc/bazzite-power/kde-config.path";
 const DEFAULT_KDE_CONFIG: &str = "/root/.config/powerdevilrc";
-const SYNC_BINARY: &str = "/usr/local/bin/sync-kde-to-logind";
+const SYNC_BINARY: &str = "/usr/bin/sync-kde-to-logind";
 const POWER_SUPPLY_DIR: &str = "/sys/class/power_supply";
 const DRM_DIR: &str = "/sys/class/drm";
 const ACPI_LID_DIR: &str = "/proc/acpi/button/lid";

@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        30%{?dist}
+Release:        31%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -97,10 +97,14 @@ install -D -p -m0644 authface/models/w600k_mbf.onnx %{buildroot}%{_datadir}/face
 install -D -p -m0644 authface/models/version-slim-320.onnx %{buildroot}%{_datadir}/face-auth/version-slim-320.onnx
 install -D -p -m0644 authface/selinux/face-auth.te %{buildroot}%{_datadir}/face-auth/selinux/face_auth.te
 
-# Rust power-state helpers keep the /usr/local paths used by Bazzite's
-# udev/acpid/service integration.
+# Rust power-state helpers. They invoke each other through /usr/bin, the path
+# this package installs, because /usr/local writes do not survive rpm-ostree.
 install -D -p -m0755 runtime/bin/bazzite-power-state %{buildroot}%{_bindir}/bazzite-power-state
 install -D -p -m0755 runtime/bin/sync-kde-to-logind %{buildroot}%{_bindir}/sync-kde-to-logind
+# Recreate the /usr/local compatibility symlinks at boot; the acpid/udev
+# events that call them cannot rely on %post (see the note there).
+install -D -p -m0644 systemd/sv1-compat.conf \
+    %{buildroot}%{_prefix}/lib/tmpfiles.d/sv1-compat.conf
 
 # SV1 internal speaker enhancement (EasyEffects preset + headless autostart).
 install -D -p -m0644 audio/SV1-Internal-Speakers.json \
@@ -178,6 +182,7 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/multi-user.target.wants/sv1-fan-curve.service
 %{_bindir}/bazzite-power-state
 %{_bindir}/sync-kde-to-logind
+%{_prefix}/lib/tmpfiles.d/sv1-compat.conf
 %{_datadir}/easyeffects/output/sv1-setup/SV1-Internal-Speakers.json
 %{_libexecdir}/sv1-easyeffects-launcher
 %{sv1_userunitdir}/sv1-easyeffects.service
@@ -230,23 +235,31 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %post
-# Keep the /usr/local paths used by existing PAM, udev/acpid and authFace
-# defaults without having the package own /usr/local in an OSTree layer.
-mkdir -p /usr/local/bin /usr/local/share
-for name in bazzite-power-state sync-kde-to-logind face-auth face-enroll; do
-    ln -sf "/usr/bin/$name" "/usr/local/bin/$name"
-done
-[ -e /usr/local/share/face-auth ] || ln -sf /usr/share/face-auth /usr/local/share/face-auth
-
-# Idempotent PAM integration, matching authFace's deployment semantics.
+# rpm-ostree discards scriptlet writes under /var, and /usr/local is a symlink
+# to /var/usrlocal, so compatibility symlinks there never survive. Point PAM
+# straight at /usr/bin instead, and migrate installs that still use the old
+# /usr/local path.
 for service in sudo kde; do
     conf="/etc/pam.d/$service"
     [ -f "$conf" ] || continue
-    if ! grep -q 'pam_exec\.so.*face-auth' "$conf"; then
+    if grep -q 'pam_exec\.so.*face-auth' "$conf"; then
+        sed -i 's#pam_exec\.so quiet /usr/local/bin/face-auth#pam_exec.so quiet /usr/bin/face-auth#' "$conf"
+    else
         cp -a "$conf" "$conf.face-auth.bak" 2>/dev/null || true
-        sed -i '/^#.*PAM-1.0/a auth       sufficient  pam_exec.so quiet /usr/local/bin/face-auth' "$conf"
+        sed -i '/^#.*PAM-1.0/a auth       sufficient  pam_exec.so quiet /usr/bin/face-auth' "$conf"
     fi
 done
+
+# /etc/face-auth.toml is %config(noreplace), so an upgrade keeps the old copy
+# where the model paths were commented out and fell back to /usr/local. Pin
+# them to the /usr/share location this package actually owns.
+face_conf=/etc/face-auth.toml
+if [ -f "$face_conf" ]; then
+    grep -q '^model_path' "$face_conf" || \
+        echo 'model_path = "/usr/share/face-auth/w600k_mbf.onnx"' >> "$face_conf"
+    grep -q '^detector_model_path' "$face_conf" || \
+        echo 'detector_model_path = "/usr/share/face-auth/version-slim-320.onnx"' >> "$face_conf"
+fi
 exit 0
 
 %postun
@@ -257,6 +270,14 @@ done
 exit 0
 
 %changelog
+* Tue Dec 01 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-31
+- Fix the uinput _IOC size shift so the JIS 106 keyboard remap starts again
+- Point face-auth PAM and the power-state helpers at /usr/bin
+- Give the system face-auth config explicit /usr/share model paths, and migrate
+  the noreplace config of existing installs
+- Recreate /usr/local compatibility symlinks at boot via tmpfiles.d so the
+  power lid/AC/display events keep re-evaluating state
+
 * Tue Dec 01 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-30
 - Add a KDE System Settings page for face unlock (enroll, test, advanced)
 

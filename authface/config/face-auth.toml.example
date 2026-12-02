@@ -32,8 +32,8 @@
 # This is the floor: a user cannot go below it, only above.
 threshold = 0.6
 
-# ONNX model path (default: /usr/local/share/face-auth/w600k_mbf.onnx)
-# model_path = "/usr/local/share/face-auth/w600k_mbf.onnx"
+# ONNX model path. The RPM installs the pinned models under /usr/share.
+model_path = "/usr/share/face-auth/w600k_mbf.onnx"
 
 # Template storage directory. Must be root-owned and 0700 — anything that can
 # write here can choose whose face unlocks an account.
@@ -42,8 +42,8 @@ threshold = 0.6
 # Camera capture timeout in milliseconds (100 - 30000, default 5000)
 capture_timeout_ms = 5000
 
-# Face detection ONNX model path (default: /usr/local/share/face-auth/version-slim-320.onnx)
-# detector_model_path = "/usr/local/share/face-auth/version-slim-320.onnx"
+# Face detection ONNX model path. The RPM installs the pinned models under /usr/share.
+detector_model_path = "/usr/share/face-auth/version-slim-320.onnx"
 
 # Face detection confidence threshold (0.05 - 1.0, higher = stricter)
 detector_threshold = 0.5

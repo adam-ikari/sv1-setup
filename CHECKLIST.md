@@ -65,6 +65,15 @@ systemctl --user restart plasma-systemsettings.service 2>/dev/null || true
 
 ## 5. 内置键盘 JIS 106 映射
 
+先确认代理在运行、虚拟键盘已创建：
+
+```bash
+systemctl is-active jp106-remap
+grep -i 'Name="JP106 Keyboard Map"' /proc/bus/input/devices
+journalctl -u jp106-remap -b --no-pager | tail -20
+```
+
+- [ ] `jp106-remap` 为 `active`，且 `/proc/bus/input/devices` 中有 `JP106 Keyboard Map`。
 - [ ] `¥` 输出 `$`
 - [ ] `Shift + ¥` 输出 `|`
 - [ ] `\` 输出 `\`，`Shift + \` 输出 `_`
@@ -120,6 +129,18 @@ systemctl status sv1-fan-curve --no-pager
 cat /etc/sv1-fan-curve.conf
 ```
 
+### 事件触发重算
+
+判定逻辑不改；合盖、插拔电源、外接屏变化时只重新求值一次。
+
+- [ ] `/usr/local/bin/bazzite-power-state` 指向 `/usr/bin/bazzite-power-state`。
+- [ ] 合盖/开盖、插拔电源、接入/移除外接屏后，`/var/lib/bazzite-power/state` 的修改时间会更新。
+
+```bash
+ls -l /usr/local/bin/bazzite-power-state
+stat -c '%y %n' /var/lib/bazzite-power/state
+```
+
 ### 睡眠与唤醒
 
 这台机器的固件只把盖子（LID0）暴露为 ACPI 唤醒源，而且开/合共用同一条 GPE，无法只保留“开盖唤醒”。为避免「菜单睡眠 → 合盖 → 被唤醒 → 放进包里过热」：
@@ -142,6 +163,13 @@ systemctl status sv1-wakeup --no-pager
 
 ## 7. Windows Hello / authFace
 
+首次使用必须先在「SV1 人脸识别」里录入，否则 PAM 会直接回退到密码。当前只接入了锁屏（PAM 服务 `kde`）和 `sudo`；SDDM 登录界面（PAM 服务 `sddm`）未配置。
+
+```bash
+grep -n 'face-auth' /etc/pam.d/sudo /etc/pam.d/kde
+```
+
+- [ ] 两条 PAM 规则都指向 `/usr/bin/face-auth`。
 - [ ] 系统设置 →「安全与隐私」→「SV1 人脸识别」存在。
 - [ ] 该页能显示当前用户，并提供「录入 / 重新录入」「测试识别」「高级设置」。
 - [ ] 应用菜单仍能搜索到 **Face Authentication Settings**（高级设置用的独立 GTK 应用）。

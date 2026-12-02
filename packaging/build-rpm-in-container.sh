@@ -55,7 +55,14 @@ cp -a "$SRC" "/tmp/$NAME-$VERSION"
 # repeat builds instant; a clean checkout falls back to compiling here.
 rm -rf "/tmp/$NAME-$VERSION/runtime/bin"
 mkdir -p "/tmp/$NAME-$VERSION/runtime/bin"
-if [ -f /build-cache/runtime-bin/sv1-fan-curve ]; then
+# Key the cache on the Rust sources, not just on the cache existing: a stale
+# binary here once shipped the broken jp106-remap build.
+RUNTIME_STAMP=$(cd "/tmp/$NAME-$VERSION/runtime" && \
+    find . \( -path ./target -o -path ./bin \) -prune -o \
+        -type f \( -name '*.rs' -o -name 'Cargo.toml' -o -name 'Cargo.lock' \) -print | \
+    sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
+if [ -f /build-cache/runtime-bin/sv1-fan-curve ] && \
+   [ "$(cat /build-cache/runtime-bin/.stamp 2>/dev/null)" = "$RUNTIME_STAMP" ]; then
     cp -a /build-cache/runtime-bin/. "/tmp/$NAME-$VERSION/runtime/bin/"
 else
     rm -rf /tmp/sv1-rust-target
@@ -66,6 +73,10 @@ else
         install -m0755 "/tmp/sv1-rust-target/release/$bin" \
             "/tmp/$NAME-$VERSION/runtime/bin/$bin"
     done
+    rm -rf /build-cache/runtime-bin
+    mkdir -p /build-cache/runtime-bin
+    cp -a "/tmp/$NAME-$VERSION/runtime/bin/." /build-cache/runtime-bin/
+    printf '%s\n' "$RUNTIME_STAMP" > /build-cache/runtime-bin/.stamp
 fi
 
 # authFace (same system layer): build the binaries here and fetch the pinned

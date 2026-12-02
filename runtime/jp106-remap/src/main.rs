@@ -68,7 +68,10 @@ const IOC_NONE: u32 = 0;
 const IOC_WRITE: u32 = 1;
 const IOC_READ: u32 = 2;
 const IOC_DIR_SHIFT: u32 = 30;
-const IOC_SIZE_SHIFT: u32 = 14;
+// _IOC_SIZEBITS is 14, but the size field starts at bit 16 (after the 8-bit
+// type and the 8-bit number). Using 14 here silently produced request numbers
+// the kernel did not recognise, so every UI_SET_* ioctl failed with EINVAL.
+const IOC_SIZE_SHIFT: u32 = 16;
 const IOC_TYPE_SHIFT: u32 = 8;
 
 const fn ioc(direction: u32, type_: u8, number: u8, size: u32) -> c_ulong {
@@ -1365,5 +1368,20 @@ mod tests {
         assert!(remapper.pressed_outputs.is_empty());
         assert!(!remapper.synthetic_shift);
         assert!(!remapper.synthetic_ctrl);
+    }
+
+    #[test]
+    fn ioctl_request_numbers_match_linux_uapi() {
+        // Values from include/uapi/linux/uinput.h and linux/input.h. A wrong
+        // _IOC_SIZESHIFT makes the kernel reject every request with EINVAL.
+        assert_eq!(UI_SET_EVBIT, 0x4004_5564);
+        assert_eq!(UI_SET_KEYBIT, 0x4004_5565);
+        assert_eq!(UI_SET_ABSBIT, 0x4004_5567);
+        assert_eq!(UI_DEV_CREATE, 0x0000_5501);
+        assert_eq!(UI_DEV_DESTROY, 0x0000_5502);
+        assert_eq!(UI_DEV_SETUP, 0x405c_5503);
+        assert_eq!(UI_ABS_SETUP, 0x401c_5504);
+        assert_eq!(EVIOCGRAB, 0x4004_4590);
+        assert_eq!(eviocgabs(0), 0x8018_4540);
     }
 }
