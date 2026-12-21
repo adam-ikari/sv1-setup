@@ -17,6 +17,10 @@ meson compile -C build-gnome
 
 依赖: `gtk4 >= 4.6`, `libadwaita-1 >= 1.1`。
 
+启动入口是 `data/io.github.sv1setup.Sv1Setup.desktop`(meson 安装到 `applications/`),
+应用网格和 `gio launch` 都走它。`tests/smoke-gnome.sh` 会把整个应用装进临时 prefix,
+再通过这个 desktop 文件真正启动一次。
+
 ## 测试
 
 ```bash

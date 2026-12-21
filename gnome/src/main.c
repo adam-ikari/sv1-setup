@@ -443,8 +443,8 @@ static void activate(GtkApplication *app, gpointer data)
     gtk_box_append(GTK_BOX(box), GTK_WIDGET(w->toast));
     adw_application_window_set_content(ADW_APPLICATION_WINDOW(w->window), box);
     gtk_window_present(w->window);
-    if (smoke_test)
-        g_timeout_add(400, quit_smoke, app);
+    if (smoke_test || g_getenv("SV1_SMOKE_TEST"))
+        g_timeout_add(800, quit_smoke, app);
 }
 
 int main(int argc, char **argv)

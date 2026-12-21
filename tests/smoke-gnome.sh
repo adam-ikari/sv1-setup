@@ -35,4 +35,26 @@ XDG_CONFIG_HOME="$tmp" xvfb-run -a --server-args='-screen 0 800x900x24' \
 grep -q '^Sensitivity=150$' "$tmp/sv1touchpadrc"
 grep -q '^RingInner=10$' "$tmp/sv1touchpadrc"
 
-echo "PASS: GNOME settings page smoke"
+# The desktop entry is the launch entry on GNOME: install it into a throw
+# away prefix and start it through GIO, exactly like the app grid does.
+prefix="$(mktemp -d)"
+trap 'rm -rf "$tmp" "$prefix"' EXIT
+DESTDIR="$prefix" meson install -C "$ROOT/build-gnome" --no-rebuild >/dev/null
+desktop="$prefix/usr/local/share/applications/io.github.sv1setup.Sv1Setup.desktop"
+test -f "$desktop"
+test -x "$prefix/usr/local/bin/sv1-setup-gtk"
+
+xvfb-run -a bash -c '
+    export PATH="$1/usr/local/bin:$PATH"
+    export SV1_SMOKE_TEST=1
+    gio launch "$2"
+    seen=0
+    for _ in $(seq 1 50); do
+        if pgrep -x sv1-setup-gtk >/dev/null; then seen=1; fi
+        if [ "$seen" -eq 1 ] && ! pgrep -x sv1-setup-gtk >/dev/null; then exit 0; fi
+        sleep 0.1
+    done
+    exit 1
+' _ "$prefix" "$desktop"
+
+echo "PASS: GNOME settings page smoke (window + desktop entry launch)"
