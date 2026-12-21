@@ -34,6 +34,7 @@ run "GNOME resources" "$ROOT/tests/check-gnome-resources.sh"
 run "container GNOME build" "$ROOT/tests/smoke-container-gnome.sh"
 run "installed RPM launch" "$ROOT/tests/smoke-rpm-install.sh"
 run "installed main RPM" "$ROOT/tests/smoke-rpm-install-main.sh"
+run "KConfig compat" "$ROOT/tests/smoke-kconfig-compat.sh"
 run "GNOME install" "$ROOT/tests/check-gnome-install.sh"
 run "KDE smoke" "$ROOT/tests/smoke-kde.sh"
 

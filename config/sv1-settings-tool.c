@@ -35,6 +35,27 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    if (!strcmp(what, "set")) {
+        if (argc < 4) {
+            fprintf(stderr, "usage: sv1-settings-tool set <name> <value>\n");
+            return 2;
+        }
+        const struct sv1_setting_def *def = sv1_setting_find(argv[2]);
+        if (!def) {
+            fprintf(stderr, "unknown setting: %s\n", argv[2]);
+            return 1;
+        }
+        char *normalized = NULL, *error = NULL;
+        if (sv1_setting_set(def->id, argv[3], &normalized, &error) < 0) {
+            fprintf(stderr, "%s\n", error ? error : "write failed");
+            free(error);
+            return 1;
+        }
+        printf("%s\n", normalized);
+        free(normalized);
+        return 0;
+    }
+
     if (!strcmp(what, "audio")) {
         char *value = NULL, *error = NULL;
         if (sv1_setting_get(SV1_SETTING_AUDIO_ENABLED, &value, &error) < 0) {
