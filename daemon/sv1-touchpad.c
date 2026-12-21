@@ -56,6 +56,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/inotify.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <time.h>
@@ -182,8 +183,8 @@ struct state {
     char dev_path[PATH_MAX];
     bool paused;
     int64_t last_access_check;
-    struct timespec config_mtime;
-    bool have_config_mtime;
+    int config_ifd; /* inotify, -1 when unavailable */
+    int config_wd;
     bool reload_requested;
 };
 
@@ -246,16 +247,6 @@ static void on_signal(int sig)
 /* ------------------------------------------------------------------ */
 /* configuration                                                      */
 /* ------------------------------------------------------------------ */
-
-static double sensitivity_degrees(int sensitivity)
-{
-    /* 0 -> 30 deg per notch (low), 100 -> 4 deg per notch (very sensitive) */
-    if (sensitivity < 0)
-        sensitivity = 0;
-    if (sensitivity > 100)
-        sensitivity = 100;
-    return 30.0 - 0.26 * (double)sensitivity;
-}
 
 static const char *setting_default(enum sv1_setting_id id)
 {
@@ -440,16 +431,63 @@ static void check_access(void)
     }
 }
 
+/* Config changes arrive as inotify events; the daemon never stats the file on
+ * a timer.  The directory is watched because editors and KConfig replace the
+ * file (rename) instead of writing it in place. */
+static int config_watch_init(void)
+{
+    g.config_ifd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    if (g.config_ifd < 0) {
+        LOGW("inotify_init1: %s (reload only on SIGHUP)", strerror(errno));
+        return -1;
+    }
+
+    char dir[PATH_MAX];
+    snprintf(dir, sizeof(dir), "%s", g.config_path);
+    char *slash = strrchr(dir, '/');
+    if (slash)
+        *slash = '\0';
+    else
+        snprintf(dir, sizeof(dir), ".");
+
+    g.config_wd = inotify_add_watch(g.config_ifd, dir, IN_CLOSE_WRITE | IN_MOVED_TO);
+    if (g.config_wd < 0) {
+        LOGW("inotify_add_watch %s: %s (reload only on SIGHUP)", dir, strerror(errno));
+        close(g.config_ifd);
+        g.config_ifd = -1;
+        return -1;
+    }
+    return 0;
+}
+
+static void config_watch_drain(void)
+{
+    if (g.config_ifd < 0)
+        return;
+
+    const char *base = strrchr(g.config_path, '/');
+    base = base ? base + 1 : g.config_path;
+
+    char buf[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
+    for (;;) {
+        ssize_t len = read(g.config_ifd, buf, sizeof(buf));
+        if (len <= 0)
+            break;
+        for (char *ptr = buf; ptr < buf + len;) {
+            const struct inotify_event *ev = (const struct inotify_event *)ptr;
+            if ((ev->mask & (IN_CLOSE_WRITE | IN_MOVED_TO)) && ev->len &&
+                !strcmp(ev->name, base))
+                g.reload_requested = true;
+            ptr += sizeof(*ev) + ev->len;
+        }
+    }
+}
+
 static void maybe_reload_config(void)
 {
-    struct stat st;
-    if (stat(g.config_path, &st) < 0)
+    config_watch_drain();
+    if (!g.reload_requested)
         return;
-    if (g.have_config_mtime && st.st_mtim.tv_sec == g.config_mtime.tv_sec &&
-        st.st_mtim.tv_nsec == g.config_mtime.tv_nsec && !g.reload_requested)
-        return;
-    g.have_config_mtime = true;
-    g.config_mtime = st.st_mtim;
     g.reload_requested = false;
 
     struct config fresh;
@@ -791,7 +829,7 @@ static int ring_feed(struct ring *r, int slot, int tracking, int x, int y, int64
     double radius = hypot(nx, ny);
     double angle = atan2(ny, nx);
     double inner = (double)cfg->ring_inner / 100.0;
-    double step = sensitivity_degrees(cfg->sensitivity) * M_PI / 180.0;
+    double step = sv1_touchpad_degrees_per_notch(cfg->sensitivity) * M_PI / 180.0;
 
     if (!r->engaged) {
         if (radius < inner || radius > 1.35) {
@@ -1461,6 +1499,77 @@ static int test_filter(void)
 }
 
 /* ------------------------------------------------------------------ */
+/* config watch test (no hardware, no root)                            */
+/* ------------------------------------------------------------------ */
+
+static int write_text_file(const char *path, const char *text)
+{
+    FILE *f = fopen(path, "we");
+    if (!f)
+        return -1;
+    fputs(text, f);
+    return fclose(f);
+}
+
+static bool watch_reload_pending(void)
+{
+    config_watch_drain();
+    bool pending = g.reload_requested;
+    g.reload_requested = false;
+    return pending;
+}
+
+static int test_config_watch(void)
+{
+    char dir[] = "/tmp/sv1-watch-XXXXXX";
+    if (!mkdtemp(dir)) {
+        perror("mkdtemp");
+        return 1;
+    }
+    snprintf(g.config_path, sizeof(g.config_path), "%s/sv1touchpadrc", dir);
+
+    int failures = 0;
+    if (config_watch_init() < 0) {
+        rmdir(dir);
+        return 1;
+    }
+
+    char path[PATH_MAX];
+    snprintf(path, sizeof(path), "%s/unrelated", dir);
+    write_text_file(path, "x");
+    if (watch_reload_pending()) {
+        printf("config watch: unrelated file triggered a reload\n");
+        failures++;
+    }
+
+    /* direct write (editors, echo >) */
+    write_text_file(g.config_path, "[General]\nSensitivity=60\n");
+    if (!watch_reload_pending()) {
+        printf("config watch: direct write missed\n");
+        failures++;
+    }
+
+    /* atomic replace (KConfig and the GTK page write temp + rename) */
+    snprintf(path, sizeof(path), "%s/sv1touchpadrc.tmp", dir);
+    write_text_file(path, "[General]\nSensitivity=70\n");
+    rename(path, g.config_path);
+    if (!watch_reload_pending()) {
+        printf("config watch: atomic rename missed\n");
+        failures++;
+    }
+
+    close(g.config_ifd);
+    g.config_ifd = -1;
+    unlink(g.config_path);
+    snprintf(path, sizeof(path), "%s/unrelated", dir);
+    unlink(path);
+    rmdir(dir);
+
+    printf("config watch: %s\n", failures ? "FAILED" : "ok");
+    return failures ? 1 : 0;
+}
+
+/* ------------------------------------------------------------------ */
 /* main                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -1474,6 +1583,7 @@ static const char *usage =
     "  --probe [PATH]    dump capabilities of a device and exit\n"
     "  --selftest        run the ring detection tests and exit\n"
     "  --test-filter     run the event filter tests and exit\n"
+    "  --test-config-watch run the inotify config reload tests and exit\n"
     "  --dump-config     print the effective configuration and exit\n"
     "  --help            show this help\n";
 
@@ -1498,6 +1608,8 @@ int main(int argc, char **argv)
             return selftest();
         } else if (!strcmp(argv[i], "--test-filter")) {
             return test_filter();
+        } else if (!strcmp(argv[i], "--test-config-watch")) {
+            return test_config_watch();
         } else if (!strcmp(argv[i], "--dump-config")) {
             dump_config = true;
         } else if (!strcmp(argv[i], "--probe")) {
@@ -1534,11 +1646,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    struct stat st;
-    if (stat(g.config_path, &st) == 0) {
-        g.have_config_mtime = true;
-        g.config_mtime = st.st_mtim;
-    }
+    config_watch_init();
 
     char devpath[PATH_MAX];
     int rc = find_device(g.cfg.device, devpath, sizeof(devpath));
@@ -1630,7 +1738,7 @@ int main(int argc, char **argv)
     write_status("running: %s", g.caps.name);
     LOGI("running, ring scrolling %s (%.1f deg per notch, ring inner %d%%), two finger scrolling %s",
          g.cfg.enabled ? "enabled" : "disabled",
-         sensitivity_degrees(g.cfg.sensitivity), g.cfg.ring_inner,
+         sv1_touchpad_degrees_per_notch(g.cfg.sensitivity), g.cfg.ring_inner,
          g.cfg.two_finger_scroll ? "enabled" : "disabled");
 
     static unsigned char rdbuf[sizeof(struct input_event) * 64];
@@ -1640,8 +1748,12 @@ int main(int argc, char **argv)
         if (g.reload_requested)
             maybe_reload_config();
 
-        struct pollfd pfd = {.fd = g.dev_fd, .events = POLLIN};
-        int pr = poll(&pfd, 1, 1000);
+        struct pollfd pfd[2] = {
+            {.fd = g.dev_fd, .events = POLLIN},
+            {.fd = g.config_ifd, .events = POLLIN},
+        };
+        nfds_t nfds = g.config_ifd >= 0 ? 2 : 1;
+        int pr = poll(pfd, nfds, 1000);
         if (pr < 0) {
             if (errno == EINTR)
                 continue;
@@ -1649,14 +1761,17 @@ int main(int argc, char **argv)
             break;
         }
         if (pr == 0) {
-            maybe_reload_config();
             check_access();
             continue;
         }
-        if (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) {
+        if (nfds > 1 && (pfd[1].revents & POLLIN))
+            maybe_reload_config();
+        if (pfd[0].revents & (POLLERR | POLLHUP | POLLNVAL)) {
             LOGW("device disappeared");
             break;
         }
+        if (!(pfd[0].revents & POLLIN))
+            continue;
 
         ssize_t n = read(g.dev_fd, rdbuf + rdlen, sizeof(rdbuf) - rdlen);
         if (n < 0) {

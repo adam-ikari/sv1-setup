@@ -5,7 +5,7 @@ GTK4 + libadwaita 的小设置页, 直接读写 KDE KCM 用的同一批 KConfig 
 - `~/.config/sv1touchpadrc` `[General]`: 触摸板环形滚动、双指拖动、灵敏度、起始半径、日文 106 键映射
 - `~/.config/sv1audiorc` `[General]`: 内置扬声器音效
 
-不新增 daemon, 也不新增 D-Bus 接口。`sv1-touchpad` 已经在轮询配置 mtime, `sv1-config-sync.path` 已经在写文件时触发, 所以改完即生效。
+不新增 daemon, 也不新增 D-Bus 接口。`sv1-touchpad` 已经用 inotify 监听配置, `sv1-config-sync.path` 已经在写文件时触发, 所以改完即生效。
 
 ## 构建与运行
 

@@ -1,4 +1,4 @@
-# SV1 设置（Bazzite / KDE Plasma 6 / GNOME）
+# SV1 设置（Bazzite：KDE Plasma 6 / GNOME）
 
 让松下 Let's Note CF-SV1 的圆形触摸板支持「沿边缘画圈滚动」，并能在 KDE 系统设置或 GNOME 的「SV1 设置」应用里调节。正常指针移动、双指轻触右键都保留；双指滚动改为「双指拖动窗口」。
 
@@ -18,7 +18,7 @@ EasyEffects 与 authFace 也属于 SV1-setup 这一层的交付范围：EasyEffe
 
 ## 安装
 
-### KDE（RPM 分层）
+### Bazzite KDE（RPM 分层）
 
 ```bash
 cd ~/project/sv1-setup
@@ -27,7 +27,7 @@ sudo rpm-ostree install ./output/bazzite-sv1-tweaks-1.0.0-*.rpm
 sudo systemctl reboot
 ```
 
-### GNOME（GTK 页从源码安装）
+### Bazzite GNOME（GTK 页从源码安装）
 
 ```bash
 meson setup build-gnome
@@ -35,7 +35,7 @@ meson compile -C build-gnome
 sudo meson install -C build-gnome   # 安装 sv1-setup-gtk 与 desktop 入口
 ```
 
-GNOME 页还没有打进 RPM（P2 打包的剩余部分）；KDE 侧继续用上面的 RPM。两套界面读写同一批配置文件，可以并存。
+Bazzite 的 KDE 与 GNOME 版共用这套系统分层；GNOME 页还没有打进 RPM（P2 打包的剩余部分），落地前先从源码装。两套界面读写同一批配置文件，可以并存。
 
 完整镜像层：`./image/build.sh image` → 推送仓库 → `rpm-ostree rebase ostree-unverified-registry:<仓库>`。干净 clone 也可直接构建，不需要预先生成任何中间产物。
 
@@ -44,7 +44,7 @@ GNOME 页还没有打进 RPM（P2 打包的剩余部分）；KDE 侧继续用上
 | 桌面 | 入口 |
 |---|---|
 | KDE | 系统设置 → 输入设备 →「触摸板环形滚动」「SV1 内置键盘」；声音 →「SV1 音效增强」；「人脸解锁」页 |
-| GNOME | 应用网格 →「SV1 设置」（`sv1-setup-gtk`） |
+| Bazzite GNOME | 应用网格 →「SV1 设置」（`sv1-setup-gtk`） |
 
 可调项：
 
@@ -56,7 +56,7 @@ GNOME 页还没有打进 RPM（P2 打包的剩余部分）；KDE 侧继续用上
 | 灵敏度 | 0–100，映射为 30°–4° 每格滚轮 |
 | 环形起始半径 | 默认 55%，小于该半径不触发 |
 
-配置在用户 home（`~/.config/sv1touchpadrc`、`~/.config/sv1audiorc`、`~/.config/wheelpad/config.toml`），因为服务和设置模块都以普通用户运行，每个用户可有自己的偏好，不需要提权。改完由现有服务自动重载（`sv1-touchpad` 轮询 mtime，`sv1-config-sync.path` 监听文件），不需要新的 D-Bus 服务。
+配置在用户 home（`~/.config/sv1touchpadrc`、`~/.config/sv1audiorc`、`~/.config/wheelpad/config.toml`），因为服务和设置模块都以普通用户运行，每个用户可有自己的偏好，不需要提权。改完由现有服务自动重载（`sv1-touchpad` 用 inotify 监听配置文件，`sv1-config-sync.path` 监听文件），不需要新的 D-Bus 服务。
 
 ## 电源与睡眠
 

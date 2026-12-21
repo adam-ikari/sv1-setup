@@ -19,6 +19,7 @@ sv1-touchpad: sv1-touchpad.c ../config/sv1-settings.c ../config/sv1-settings.h
 check: sv1-touchpad
 	./sv1-touchpad --selftest
 	./sv1-touchpad --test-filter
+	./sv1-touchpad --test-config-watch
 
 install: sv1-touchpad
 	install -D -m0755 sv1-touchpad $(DESTDIR)$(PREFIX)/bin/sv1-touchpad

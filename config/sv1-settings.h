@@ -9,8 +9,9 @@
  *
  * Storage stays the existing per-user KConfig ini files
  * (~/.config/sv1touchpadrc, ~/.config/sv1audiorc).  Running daemons already
- * react to file changes (sv1-touchpad polls the mtime, sv1-config-sync.path is
- * triggered by the write), so no notification service is needed.
+ * react to file changes (sv1-touchpad watches the file with inotify,
+ * sv1-config-sync.path is triggered by the write), so no notification service
+ * is needed.
  */
 #pragma once
 

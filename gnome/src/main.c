@@ -4,8 +4,9 @@
 //
 // It reads and writes the same KConfig ini files as the KDE KCM
 // (~/.config/sv1touchpadrc, ~/.config/sv1audiorc).  Running services already
-// react to those files (sv1-touchpad polls the mtime, sv1-config-sync.path is
-// triggered by the write), so there is no daemon and no notification layer.
+// react to those files (sv1-touchpad watches them with inotify,
+// sv1-config-sync.path is triggered by the write), so there is no daemon and no
+// notification layer.
 
 #include <adwaita.h>
 
