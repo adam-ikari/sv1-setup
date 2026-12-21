@@ -62,6 +62,9 @@ System Settings modules, so both desktops see the same values.
 %setup -q
 
 %build
+# The source tree can carry a local build dir (different meson version);
+# always configure the GNOME page from scratch.
+rm -rf build-gnome
 cmake -S kcm -B kcm-build \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=%{_prefix} \
