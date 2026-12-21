@@ -129,7 +129,7 @@ systemctl --user status wheelpad
 journalctl --user -u wheelpad -f
 panafanpwr status
 systemctl status sv1-acpi-call.service panafanpwrd-ppd.service
-sudo /usr/bin/sv1-touchpad --help       # 旧调试工具（已不参与运行）
+./daemon/sv1-touchpad --help          # 旧调试工具（不随包安装，已不参与运行）
 make -C daemon check                    # 纯软件自测
 ./tests/run-all.sh                     # 共享设置库 + GNOME/KDE 冒烟 + DRY
 ```

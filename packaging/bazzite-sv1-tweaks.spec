@@ -85,7 +85,6 @@ install -m0644 wheelpad/LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
 install -m0644 power/panafanpwr/LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE.panafanpwr
 install -m0644 power/acpi_call-src/LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE.acpi-call
 
-install -D -p -m0644 systemd/sv1-touchpad.service %{buildroot}%{sv1_userunitdir}/sv1-touchpad.service
 install -D -p -m0644 udev/70-sv1-touchpad.rules %{buildroot}%{sv1_udevrulesdir}/70-sv1-touchpad.rules
 
 # wheelpad-go and the KDE settings bridge
@@ -220,7 +219,6 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{_datadir}/face-auth/w600k_mbf.onnx
 %{_datadir}/face-auth/version-slim-320.onnx
 %{_datadir}/face-auth/selinux/face_auth.te
-%{sv1_userunitdir}/sv1-touchpad.service
 %{sv1_userunitdir}/wheelpad.service
 %{sv1_userunitdir}/sv1-config-sync.service
 %{sv1_userunitdir}/sv1-config-sync.path
