@@ -38,6 +38,7 @@ DEPS=(
     curl
     gtk4-devel
     libadwaita-devel
+    meson
 )
 
 DNF_CACHE=/build-cache/libdnf5
@@ -126,4 +127,4 @@ tar -C /tmp -czf "/tmp/rpmbuild/SOURCES/$NAME-$VERSION.tar.gz" "$NAME-$VERSION"
 rpmbuild -bb --define "_topdir /tmp/rpmbuild" "$SRC/packaging/bazzite-sv1-tweaks.spec"
 
 mkdir -p "$OUT"
-find /tmp/rpmbuild/RPMS -name "bazzite-sv1-tweaks-*.rpm" ! -name "*debug*" -exec cp -v {} "$OUT"/ \;
+find /tmp/rpmbuild/RPMS \( -name "bazzite-sv1-tweaks-*.rpm" -o -name "sv1-setup-gnome-*.rpm" \) ! -name "*debug*" -exec cp -v {} "$OUT"/ \;

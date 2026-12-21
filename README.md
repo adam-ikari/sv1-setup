@@ -27,7 +27,16 @@ sudo rpm-ostree install ./output/bazzite-sv1-tweaks-1.0.0-*.rpm
 sudo systemctl reboot
 ```
 
-### Bazzite GNOME（GTK 页从源码安装）
+### Bazzite GNOME（RPM 子包）
+
+同一次 `./image/build.sh rpm` 也会产出 `sv1-setup-gnome-1.0.0-*.rpm`：
+
+```bash
+sudo rpm-ostree install ./output/sv1-setup-gnome-1.0.0-*.rpm
+sudo systemctl reboot
+```
+
+开发时也可以直接从源码装：
 
 ```bash
 meson setup build-gnome
@@ -35,7 +44,7 @@ meson compile -C build-gnome
 sudo meson install -C build-gnome   # 安装 sv1-setup-gtk 与 desktop 入口
 ```
 
-Bazzite 的 KDE 与 GNOME 版共用这套系统分层；GNOME 页还没有打进 RPM（P2 打包的剩余部分），落地前先从源码装。两套界面读写同一批配置文件，可以并存。
+Bazzite 的 KDE 与 GNOME 版共用这套系统分层；两个子包读写同一批配置文件，可以并存。
 
 完整镜像层：`./image/build.sh image` → 推送仓库 → `rpm-ostree rebase ostree-unverified-registry:<仓库>`。干净 clone 也可直接构建，不需要预先生成任何中间产物。
 
@@ -129,7 +138,8 @@ make -C daemon check                    # 纯软件自测
 
 ```bash
 sudo rpm-ostree uninstall bazzite-sv1-tweaks && sudo systemctl reboot
-sudo ninja -C build-gnome uninstall    # 只回了从源码装的 GNOME 页
+sudo rpm-ostree uninstall sv1-setup-gnome   # 只回 GNOME 设置页
+sudo ninja -C build-gnome uninstall         # 只回从源码装的 GNOME 页
 ```
 
 ## 许可证

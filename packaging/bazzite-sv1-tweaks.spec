@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        31%{?dist}
+Release:        32%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -28,6 +28,9 @@ BuildRequires:  kf6-kcoreaddons-devel
 BuildRequires:  kf6-kconfig-devel
 BuildRequires:  kf6-kcmutils-devel
 BuildRequires:  kf6-ki18n-devel
+BuildRequires:  gtk4-devel
+BuildRequires:  libadwaita-devel
+BuildRequires:  meson
 
 Requires:       systemd
 Requires:       easyeffects
@@ -45,6 +48,16 @@ normal pointer events, tap-to-click, two finger right click and ring
 scrolling; two finger scrolling is replaced by dragging the window under the
 pointer. panafanpwr (GPL-3.0-or-later) controls EC power modes and fan curves.
 
+%package -n sv1-setup-gnome
+Summary:        GNOME settings page for SV1
+Requires:       gtk4
+Requires:       libadwaita
+
+%description -n sv1-setup-gnome
+GTK4/libadwaita settings page for the SV1 touchpad, keyboard and speaker
+settings.  It reads and writes the same per-user KConfig files as the KDE
+System Settings modules, so both desktops see the same values.
+
 %prep
 %setup -q
 
@@ -54,9 +67,15 @@ cmake -S kcm -B kcm-build \
     -DCMAKE_INSTALL_PREFIX=%{_prefix} \
     -DKDE_INSTALL_LIBDIR=%{_lib}
 cmake --build kcm-build -j%{_smp_build_ncpus}
+meson setup build-gnome \
+    --prefix=%{_prefix} \
+    --libdir=%{_libdir} \
+    --buildtype=release
+meson compile -C build-gnome
 
 %install
 DESTDIR=%{buildroot} cmake --install kcm-build
+DESTDIR=%{buildroot} meson install -C build-gnome --no-rebuild
 
 install -D -m0644 LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE.sv1-setup
 install -m0644 wheelpad/LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE.wheelpad-go
@@ -234,6 +253,11 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sockets.target.wants/panafanpwrd.socket
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
+%files -n sv1-setup-gnome
+%{_bindir}/sv1-setup-gtk
+%{_datadir}/applications/io.github.sv1setup.Sv1Setup.desktop
+%{_datadir}/icons/hicolor/scalable/apps/io.github.sv1setup.Sv1Setup.svg
+
 %post
 # rpm-ostree discards scriptlet writes under /var, and /usr/local is a symlink
 # to /var/usrlocal, so compatibility symlinks there never survive. Point PAM
@@ -270,6 +294,9 @@ done
 exit 0
 
 %changelog
+* Mon Dec 21 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-32
+- Ship the GNOME settings page as the sv1-setup-gnome subpackage
+
 * Tue Dec 01 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-31
 - Fix the uinput _IOC size shift so the JIS 106 keyboard remap starts again
 - Point face-auth PAM and the power-state helpers at /usr/bin
