@@ -18,7 +18,7 @@ run() {
     local rc=$?
     case "$rc" in
     0) pass=$((pass + 1)) ;;
-    77) skip=$((skip + 1)); echo "SKIP: $name" ;;
+    77) skip=$((skip + 1)); echo "SKIP: $name (opt-in container check or missing host dependency; see tests/README.md)" ;;
     *) fail=$((fail + 1)); echo "FAIL: $name" ;;
     esac
 }
