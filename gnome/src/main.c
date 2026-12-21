@@ -424,10 +424,97 @@ static gboolean quit_smoke(gpointer data)
 }
 
 static gboolean smoke_test;
+static gboolean self_test;
+static int self_test_failures;
+
+static void check(gboolean ok, const char *what)
+{
+    if (!ok) {
+        g_printerr("FAIL: %s\n", what);
+        self_test_failures++;
+    }
+}
+
+static void seed(const char *name, const char *text)
+{
+    const char *dir = g_getenv("XDG_CONFIG_HOME");
+    g_mkdir_with_parents(dir, 0700);
+    char *path = g_build_filename(dir, name, NULL);
+    g_file_set_contents(path, text, -1, NULL);
+    g_free(path);
+}
+
+static char *read_file(const char *path)
+{
+    char *text = NULL;
+    g_file_get_contents(path, &text, NULL, NULL);
+    return text;
+}
+
+/* Exercises the real widgets: they must show the file, write it back and be
+ * undoable.  Requires XDG_CONFIG_HOME to point at a throw away directory. */
+static void run_self_test(Sv1Window *w)
+{
+    const struct sv1_setting_def *sens = def(SV1_SETTING_TOUCHPAD_SENSITIVITY);
+    char *path = sv1_config_path(sens->file);
+    char *text = NULL;
+
+    check(gtk_switch_get_active(GTK_SWITCH(w->controls[SV1_SETTING_TOUCHPAD_ENABLED])),
+          "enabled switch shows the file value");
+    check(gtk_spin_button_get_value_as_int(
+              GTK_SPIN_BUTTON(w->controls[SV1_SETTING_TOUCHPAD_SENSITIVITY])) == 40,
+          "sensitivity spin shows the file value");
+
+    gtk_switch_set_active(GTK_SWITCH(w->controls[SV1_SETTING_TOUCHPAD_ENABLED]), FALSE);
+    text = read_file(path);
+    check(text && strstr(text, "Enabled=false"), "switch writes Enabled=false");
+    g_free(text);
+
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(w->controls[SV1_SETTING_TOUCHPAD_SENSITIVITY]), 70);
+    text = read_file(path);
+    check(text && strstr(text, "Sensitivity=70"), "spin writes Sensitivity=70");
+    g_free(text);
+
+    g_action_group_activate_action(G_ACTION_GROUP(w->app), "undo", NULL);
+    text = read_file(path);
+    check(text && strstr(text, "Sensitivity=40"), "undo restores Sensitivity=40");
+    g_free(text);
+
+    char *bad = g_strdup_printf("[General]\nSensitivity=%d\n", sens->max + 50);
+    g_file_set_contents(path, bad, -1, NULL);
+    g_free(bad);
+    reload_control(w, SV1_SETTING_TOUCHPAD_SENSITIVITY);
+    const char *subtitle = adw_action_row_get_subtitle(
+        ADW_ACTION_ROW(w->rows[SV1_SETTING_TOUCHPAD_SENSITIVITY]));
+    check(subtitle && strstr(subtitle, "超出范围"), "out of range value is flagged");
+    check(gtk_spin_button_get_value_as_int(
+              GTK_SPIN_BUTTON(w->controls[SV1_SETTING_TOUCHPAD_SENSITIVITY])) == sens->max,
+          "out of range value is clamped in the UI");
+    char *expected = g_strdup_printf("Sensitivity=%d", sens->max + 50);
+    text = read_file(path);
+    check(text && strstr(text, expected), "loading does not rewrite the file");
+    g_free(expected);
+    g_free(text);
+
+    g_print("self test: %s\n", self_test_failures ? "FAILED" : "ok");
+    g_free(path);
+    g_application_quit(G_APPLICATION(w->app));
+}
 
 static void activate(GtkApplication *app, gpointer data)
 {
     Sv1Window *w = data;
+    if (self_test) {
+        if (!g_getenv("XDG_CONFIG_HOME")) {
+            g_printerr("--self-test needs XDG_CONFIG_HOME\n");
+            self_test_failures++;
+            g_application_quit(G_APPLICATION(app));
+            return;
+        }
+        seed("sv1touchpadrc",
+             "[General]\nEnabled=true\nSensitivity=40\nRingInner=55\n"
+             "TwoFingerDrag=true\nDragSpeed=50\nJp106Keyboard=false\n");
+    }
     w->window = GTK_WINDOW(adw_application_window_new(app));
     gtk_window_set_title(w->window, "SV1 设置");
     gtk_window_set_default_size(w->window, 640, 760);
@@ -444,6 +531,10 @@ static void activate(GtkApplication *app, gpointer data)
     gtk_box_append(GTK_BOX(box), GTK_WIDGET(w->toast));
     adw_application_window_set_content(ADW_APPLICATION_WINDOW(w->window), box);
     gtk_window_present(w->window);
+    if (self_test) {
+        run_self_test(w);
+        return;
+    }
     if (smoke_test || g_getenv("SV1_SMOKE_TEST"))
         g_timeout_add(800, quit_smoke, app);
 }
@@ -458,6 +549,8 @@ int main(int argc, char **argv)
     const GOptionEntry options[] = {
         {"smoke-test", 0, 0, G_OPTION_ARG_NONE, &smoke_test,
          "Build the window, pump the loop once and exit", NULL},
+        {"self-test", 0, 0, G_OPTION_ARG_NONE, &self_test,
+         "Exercise the widgets against a throw away XDG_CONFIG_HOME and exit", NULL},
         {NULL, 0, 0, 0, NULL, NULL, NULL},
     };
     g_application_add_main_option_entries(G_APPLICATION(w->app), options);
@@ -468,7 +561,10 @@ int main(int argc, char **argv)
     g_action_map_add_action_entries(G_ACTION_MAP(w->app), actions, G_N_ELEMENTS(actions), w);
 
     g_signal_connect(w->app, "activate", G_CALLBACK(activate), w);
+
     int status = g_application_run(G_APPLICATION(w->app), argc, argv);
+    if (self_test && self_test_failures)
+        status = 1;
 
     undo_clear(w);
     g_ptr_array_unref(w->undo);

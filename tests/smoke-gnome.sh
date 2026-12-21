@@ -57,4 +57,11 @@ xvfb-run -a bash -c '
     exit 1
 ' _ "$prefix" "$desktop"
 
-echo "PASS: GNOME settings page smoke (window + desktop entry launch)"
+# Widget level test: toggles and spins must write the shared config files,
+# undo must restore, an out of range value must be flagged and not written.
+selftest_dir="$(mktemp -d)"
+trap 'rm -rf "$tmp" "$prefix" "$selftest_dir"' EXIT
+XDG_CONFIG_HOME="$selftest_dir" xvfb-run -a --server-args='-screen 0 800x900x24' \
+    "$ROOT/build-gnome/gnome/sv1-setup-gtk" --self-test
+
+echo "PASS: GNOME settings page smoke (window + desktop entry launch + widgets)"
