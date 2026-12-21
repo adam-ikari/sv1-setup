@@ -109,7 +109,7 @@ sv1-fan-calibrate --measure  # 在本机重新测量（安静环境）
 - 耳机、HDMI、蓝牙、USB 输出不经过这条效果链。
 - 设置页（KDE「SV1 音效增强」/ GNOME「SV1 设置」）只有一个开关，状态行显示是否生效。
 
-开关存在 `~/.config/sv1audiorc` 的 `[General] Enabled`；效果链在 `/usr/share/wireplumber/`，路由门控是 `sv1-audio-route`。配置变化由 `sv1-audio.path`、耳机/HDMI 插拔由 udev 触发，不常驻 daemon。
+开关存在 `~/.config/sv1audiorc` 的 `[General] Enabled`；效果链在 `/usr/share/wireplumber/`，路由门控是 `sv1-audio-route`。配置变化由 `sv1-audio.path`、耳机/HDMI 插拔由 udev 触发，不常驻 daemon。与 EasyEffects 的体积对比见 [`audio/SIZE-COMPARISON.md`](audio/SIZE-COMPARISON.md)。
 
 如果声音仍偏小，可先调整系统音量：
 
