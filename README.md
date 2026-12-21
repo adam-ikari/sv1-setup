@@ -94,7 +94,9 @@ sv1-fan-calibrate --measure  # 在本机重新测量（安静环境）
 
 ## 内置扬声器音效
 
-EasyEffects 作为分层包安装，SV1 预设 `SV1-Internal-Speakers` 由本包提供：
+**推荐结论（待批准）**：EasyEffects 7.2.5 只能选输出节点，不能区分内置扬声器与耳机/HDMI，所以下一步改用 PipeWire/WirePlumber 的 smart filter + filter-chain，只挂在内置扬声器路径上，并删掉 EasyEffects。比较见 [`audio/PLAN-driver-vs-easyeffects.md`](audio/PLAN-driver-vs-easyeffects.md)，批准请求见 [`audio/APPROVAL-REQUEST.md`](audio/APPROVAL-REQUEST.md)。
+
+当前实现：EasyEffects 作为分层包安装，SV1 预设 `SV1-Internal-Speakers` 由本包提供：
 
 - 25 Hz 高通、ISO226 响度补偿（-14 LUFS 参考）；
 - EQ：60 Hz +2 dB、250 Hz -1.5 dB、1.2 kHz +1 dB、3 kHz +2.5 dB、8 kHz +1 dB；
