@@ -25,11 +25,28 @@ out="$(XDG_CONFIG_HOME="$tmp" "$ROOT/daemon/sv1-touchpad" --dump-config)"
 grep -q '^sensitivity=100$' <<<"$out"
 grep -q '^ring_inner=30$' <<<"$out"
 
-if ! pkg-config --exists Qt6Core 2>/dev/null; then
-    echo "SKIP: Qt6/KF6 development files not installed; KCM compile not run (file contract checked)"
-    exit 77
+if pkg-config --exists Qt6Core 2>/dev/null; then
+    cmake -S "$ROOT/kcm" -B "$ROOT/kcm-build" -DCMAKE_BUILD_TYPE=Release
+    cmake --build "$ROOT/kcm-build" -j"$(nproc)"
+    echo "PASS: KDE KCM build"
+    exit 0
 fi
 
-cmake -S "$ROOT/kcm" -B "$ROOT/kcm-build" -DCMAKE_BUILD_TYPE=Release
-cmake --build "$ROOT/kcm-build" -j"$(nproc)"
-echo "PASS: KDE KCM build"
+# No Qt6 here, but the container build may already have produced the RPM.
+# Then verify the KCM artifacts instead of skipping the whole desktop side.
+rpm_file="$(ls "$ROOT"/output/bazzite-sv1-tweaks-*.rpm 2>/dev/null | head -1 || true)"
+if [ -n "$rpm_file" ] && command -v rpm >/dev/null; then
+    payload="$(rpm -qpl "$rpm_file")"
+    for file in kcm_sv1touchpad.so kcm_sv1keyboard.so kcm_sv1audio.so kcm_sv1face.so \
+        kcm_sv1touchpad.desktop; do
+        if ! grep -q "$file" <<<"$payload"; then
+            echo "FAIL: $file missing from $(basename "$rpm_file")"
+            exit 1
+        fi
+    done
+    echo "PASS: KDE KCM artifacts present in $(basename "$rpm_file") (compiled by the container build)"
+    exit 0
+fi
+
+echo "SKIP: Qt6/KF6 development files not installed and no built RPM"
+exit 77
