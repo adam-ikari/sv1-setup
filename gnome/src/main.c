@@ -10,6 +10,8 @@
 
 #include <adwaita.h>
 
+#include <stdlib.h>
+
 #include "sv1-settings.h"
 
 #ifndef G_APPLICATION_DEFAULT_FLAGS
@@ -33,6 +35,10 @@ typedef struct {
     gboolean loading;
     GPtrArray *undo; /* UndoChange*, last user action */
 } Sv1Window;
+
+static gboolean smoke_test;
+static gboolean self_test;
+static int self_test_failures;
 
 /* Same order as the KDE pages. */
 static const enum sv1_setting_id ui_settings[] = {
@@ -126,6 +132,8 @@ static void undo_add(Sv1Window *w, enum sv1_setting_id id, const char *value)
 
 static void apply_audio(const char *value)
 {
+    if (self_test)
+        return;
     const char *action = g_strcmp0(value, "true") ? "disable" : "enable";
     char *command = g_strdup_printf("systemctl --user %s --now sv1-easyeffects.service", action);
     g_spawn_command_line_async(command, NULL);
@@ -189,7 +197,11 @@ static void apply_value(Sv1Window *w, enum sv1_setting_id id, const char *value)
     } else {
         if (g_strcmp0(old, normalized)) {
             undo_clear(w);
-            undo_add(w, id, old ? old : s->def);
+            /* old may come from a hand edited, out of range file; undo must
+             * restore a value the validator accepts. */
+            char *previous = sv1_setting_clamp(s, old ? old : s->def);
+            undo_add(w, id, previous);
+            g_free(previous);
             char *message = g_strdup_printf("已保存：%s = %s", s->label, normalized);
             show_toast(w, message, "app.undo");
             g_free(message);
@@ -275,7 +287,9 @@ static void on_defaults(GtkButton *button, gpointer data)
         char *current = NULL;
         sv1_setting_get(ui_settings[i], &current, NULL);
         if (g_strcmp0(current, s->def)) {
-            undo_add(w, ui_settings[i], current);
+            char *previous = sv1_setting_clamp(s, current);
+            undo_add(w, ui_settings[i], previous);
+            g_free(previous);
             sv1_setting_set(ui_settings[i], s->def, NULL, NULL);
             if (ui_settings[i] == SV1_SETTING_AUDIO_ENABLED)
                 apply_audio(s->def);
@@ -423,10 +437,6 @@ static gboolean quit_smoke(gpointer data)
     return G_SOURCE_REMOVE;
 }
 
-static gboolean smoke_test;
-static gboolean self_test;
-static int self_test_failures;
-
 static void check(gboolean ok, const char *what)
 {
     if (!ok) {
@@ -494,6 +504,30 @@ static void run_self_test(Sv1Window *w)
     text = read_file(path);
     check(text && strstr(text, expected), "loading does not rewrite the file");
     g_free(expected);
+    g_free(text);
+
+    /* the keyboard switch shares the same file */
+    gtk_switch_set_active(GTK_SWITCH(w->controls[SV1_SETTING_KEYBOARD_JP106]), TRUE);
+    text = read_file(path);
+    check(text && strstr(text, "Jp106Keyboard=true"), "keyboard switch writes Jp106Keyboard=true");
+    g_free(text);
+
+    /* defaults rewrites every page value and is undoable */
+    on_defaults(NULL, w);
+    text = read_file(path);
+    expected = g_strdup_printf("Sensitivity=%s", sens->def);
+    check(text && strstr(text, expected), "defaults writes the schema default");
+    g_free(expected);
+    g_free(text);
+    check(gtk_spin_button_get_value_as_int(
+              GTK_SPIN_BUTTON(w->controls[SV1_SETTING_TOUCHPAD_SENSITIVITY])) == atoi(sens->def),
+          "defaults updates the widget");
+    g_action_group_activate_action(G_ACTION_GROUP(w->app), "undo", NULL);
+    text = read_file(path);
+    expected = g_strdup_printf("Sensitivity=%d", sens->max);
+    check(text && strstr(text, expected), "undo restores the clamped pre-defaults value");
+    g_free(expected);
+    check(text && strstr(text, "Jp106Keyboard=true"), "undo restores the keyboard value");
     g_free(text);
 
     g_print("self test: %s\n", self_test_failures ? "FAILED" : "ok");
