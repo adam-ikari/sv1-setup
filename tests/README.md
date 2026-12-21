@@ -40,6 +40,8 @@ export SV1_CONTAINER_SMOKE=1
 
 容器检查会拉镜像并安装依赖，耗时几分钟，所以默认不跑。
 
+最近一次全量（含容器）结果记录在 [`RESULTS.md`](RESULTS.md)。
+
 ## 需要真机
 
 音频路由门控、耳机/HDMI 插拔、SELinux 只能在 SV1 硬件上确认，见
