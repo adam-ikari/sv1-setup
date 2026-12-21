@@ -31,6 +31,7 @@ run "RPM dry run" "$ROOT/tests/check-rpm-dry-run.sh"
 run "GNOME smoke" "$ROOT/tests/smoke-gnome.sh"
 run "container GNOME build" "$ROOT/tests/smoke-container-gnome.sh"
 run "installed RPM launch" "$ROOT/tests/smoke-rpm-install.sh"
+run "installed main RPM" "$ROOT/tests/smoke-rpm-install-main.sh"
 run "GNOME install" "$ROOT/tests/check-gnome-install.sh"
 run "KDE smoke" "$ROOT/tests/smoke-kde.sh"
 
