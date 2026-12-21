@@ -151,6 +151,17 @@ fn metadata_args(id: u64, disabled: bool) -> Vec<String> {
     ]
 }
 
+fn status_text(decision: &Decision, route: &str, applied: Option<&str>) -> String {
+    let base = match decision {
+        Decision::Enable => format!("生效: 内置扬声器 ({route})"),
+        Decision::Disable(reason) => format!("未生效: {reason} ({route})"),
+    };
+    match applied {
+        Some(note) => format!("{base} · {note}"),
+        None => base,
+    }
+}
+
 fn status_path() -> PathBuf {
     let base = env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
@@ -240,17 +251,23 @@ fn main() -> ExitCode {
         }
     }
 
+    let mut applied: Option<&str> = None;
     if apply && !dry_run {
-        if let Some(id) = id {
-            let _ = Command::new("pw-metadata").args(metadata_args(id, disabled)).status();
+        match id {
+            Some(id) => match Command::new("pw-metadata").args(metadata_args(id, disabled)).status() {
+                Ok(status) if status.success() => applied = Some("已应用"),
+                Ok(status) => applied = Some(if status.code().is_some() { "应用失败" } else { "应用失败(被信号终止)" }),
+                Err(_) => applied = Some("应用失败(pw-metadata 不可用)"),
+            },
+            None => applied = Some("应用失败(找不到 filter 节点)"),
         }
     }
 
-    let status = match &decision {
-        Decision::Enable => format!("生效: 内置扬声器 ({route})"),
-        Decision::Disable(reason) => format!("未生效: {reason} ({route})"),
-    };
+    let status = status_text(&decision, &route, applied);
     write_status(&status);
+    if matches!(applied, Some(note) if note.starts_with("应用失败")) {
+        return ExitCode::from(1);
+    }
 
     ExitCode::SUCCESS
 }
@@ -353,6 +370,16 @@ mod tests {
             metadata_args(50, false),
             ["-n", "filters", "50", "filter.smart.disabled", "false", "Spa:String:JSON"]
         );
+    }
+
+    #[test]
+    fn status_text_shows_decision_and_apply_result() {
+        let on = Decision::Enable;
+        assert_eq!(status_text(&on, "Speaker", None), "生效: 内置扬声器 (Speaker)");
+        assert_eq!(status_text(&on, "Speaker", Some("已应用")), "生效: 内置扬声器 (Speaker) · 已应用");
+        let off = Decision::Disable("当前输出不是内置扬声器");
+        assert_eq!(status_text(&off, "Headphones", None), "未生效: 当前输出不是内置扬声器 (Headphones)");
+        assert!(status_text(&off, "Headphones", Some("应用失败")).starts_with("未生效"));
     }
 
     #[test]
