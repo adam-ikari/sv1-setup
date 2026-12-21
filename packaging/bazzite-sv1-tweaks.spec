@@ -257,6 +257,7 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_unitdir}/sleep.target.wants/panafanpwrd-resume.service
 
 %files -n sv1-setup-gnome
+%license LICENSE
 %{_bindir}/sv1-setup-gtk
 %{_datadir}/applications/io.github.sv1setup.Sv1Setup.desktop
 %{_datadir}/icons/hicolor/scalable/apps/io.github.sv1setup.Sv1Setup.svg

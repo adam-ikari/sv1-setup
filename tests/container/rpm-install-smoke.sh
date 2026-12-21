@@ -10,6 +10,7 @@ dnf install -y xorg-x11-server-Xvfb procps-ng
 
 rpm -q sv1-setup-gnome
 rpm -V sv1-setup-gnome
+rpm -qpl /rpms/sv1-setup-gnome-*.rpm | grep -q "/usr/share/licenses/sv1-setup-gnome/LICENSE"
 test -f /usr/share/applications/io.github.sv1setup.Sv1Setup.desktop
 test -x /usr/bin/sv1-setup-gtk
 
