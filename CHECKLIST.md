@@ -1,10 +1,11 @@
 # SV1-setup 检查清单
 
-适用于 Bazzite / KDE Plasma 6 的 Panasonic Let's Note CF-SV1。建议重启后按顺序检查。
+适用于 Bazzite(KDE Plasma 6 与 GNOME 两个版本)的 Panasonic Let's Note CF-SV1。建议重启后按顺序检查。
 
 ## 1. 系统层与版本
 
-- [ ] `rpm-ostree status` 显示 `bazzite-sv1-tweaks-1.0.0-16.fc43`（或更高版本）。
+- [ ] `rpm-ostree status` 显示 `bazzite-sv1-tweaks-1.0.0-32.fc43`（或更高版本）。
+- [ ] GNOME 版: `rpm -q sv1-setup-gnome` 有输出（KDE 版不需要这个子包）。
 - [ ] 旧的 `sv1-touchpad` 分层已移除。
 - [ ] 系统升级或重启后设置仍然保留。
 
@@ -50,11 +51,13 @@ journalctl --user -u wheelpad -b --no-pager
 systemctl --user restart wheelpad.service
 ```
 
-## 4. KDE 设置模块
+## 4. 桌面设置模块（KDE / GNOME）
 
-- [ ] 系统设置 → 输入设备 →「触摸板环形滚动」存在。
-- [ ] 环形灵敏度、双指拖动开关/速度可调，修改后立即生效。
-- [ ] 系统设置 → 键盘 →「SV1 内置键盘」存在。
+- [ ] KDE: 系统设置 → 输入设备 →「触摸板环形滚动」存在。
+- [ ] KDE: 环形灵敏度、双指拖动开关/速度可调，修改后立即生效。
+- [ ] KDE: 系统设置 → 键盘 →「SV1 内置键盘」存在。
+- [ ] GNOME: 应用网格 →「SV1 设置」能打开（`sv1-setup-gtk`）。
+- [ ] 两个桌面读写同一份配置: 在一边改灵敏度，另一边重新打开后显示相同值。
 
 如果页面缺失或文字未更新：
 
