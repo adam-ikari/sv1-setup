@@ -10,18 +10,14 @@ KCMUtils.SimpleKCM {
         Layout.fillWidth: true
 
         QQC2.Switch {
-            Kirigami.FormData.label: "日文 106 键映射："
+            Kirigami.FormData.label: kcm.settings["keyboard.jp106"].label + "："
             text: checked ? "已启用" : "已禁用"
             checked: kcm.jp106Keyboard
             onToggled: kcm.jp106Keyboard = checked
         }
 
         QQC2.Label {
-            text: "按日文 106 键帽符号映射内置键盘；不影响 KDE 键盘布局设置，也不影响 USB/蓝牙外接键盘。\n\n"
-                  + "¥ → $\n"
-                  + "半角/全角 → Ctrl+Space（切换输入法）\n"
-                  + "無変換 / 変換 → PageUp / PageDown\n"
-                  + "かな → 语音输入键"
+            text: kcm.settings["keyboard.jp106"].hint
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }

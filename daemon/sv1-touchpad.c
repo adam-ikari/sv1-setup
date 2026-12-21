@@ -38,6 +38,8 @@
 
 #define _GNU_SOURCE
 
+#include "sv1-settings.h"
+
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -255,15 +257,21 @@ static double sensitivity_degrees(int sensitivity)
     return 30.0 - 0.26 * (double)sensitivity;
 }
 
+static const char *setting_default(enum sv1_setting_id id)
+{
+    const struct sv1_setting_def *def = sv1_setting_by_id(id);
+    return def ? def->def : "";
+}
+
 static void config_defaults(struct config *c)
 {
-    c->enabled = true;
-    c->sensitivity = 55; /* ~15.7 deg per notch */
-    c->ring_inner = 55;
-    c->invert = false;
-    c->two_finger_scroll = false;
-    snprintf(c->device, sizeof(c->device), "%s", "Synaptics TM3562-003");
-    c->debug = false;
+    c->enabled = !strcmp(setting_default(SV1_SETTING_TOUCHPAD_ENABLED), "true");
+    c->sensitivity = atoi(setting_default(SV1_SETTING_TOUCHPAD_SENSITIVITY));
+    c->ring_inner = atoi(setting_default(SV1_SETTING_TOUCHPAD_RING_INNER));
+    c->invert = !strcmp(setting_default(SV1_SETTING_TOUCHPAD_INVERT), "true");
+    c->two_finger_scroll = !strcmp(setting_default(SV1_SETTING_TOUCHPAD_TWO_FINGER_SCROLL), "true");
+    snprintf(c->device, sizeof(c->device), "%s", setting_default(SV1_SETTING_TOUCHPAD_DEVICE));
+    c->debug = !strcmp(setting_default(SV1_SETTING_TOUCHPAD_DEBUG), "true");
 }
 
 static char *trim(char *s)
@@ -276,19 +284,38 @@ static char *trim(char *s)
     return s;
 }
 
-static bool parse_bool(const char *v, bool *out)
+static void config_apply(struct config *c, const struct sv1_setting_def *def,
+                         const char *val)
 {
-    if (!strcasecmp(v, "true") || !strcasecmp(v, "1") || !strcasecmp(v, "yes") ||
-        !strcasecmp(v, "on")) {
-        *out = true;
-        return true;
+    char *norm = sv1_setting_clamp(def, val);
+    if (!norm)
+        return;
+    switch (def->id) {
+    case SV1_SETTING_TOUCHPAD_ENABLED:
+        c->enabled = !strcmp(norm, "true");
+        break;
+    case SV1_SETTING_TOUCHPAD_SENSITIVITY:
+        c->sensitivity = atoi(norm);
+        break;
+    case SV1_SETTING_TOUCHPAD_RING_INNER:
+        c->ring_inner = atoi(norm);
+        break;
+    case SV1_SETTING_TOUCHPAD_INVERT:
+        c->invert = !strcmp(norm, "true");
+        break;
+    case SV1_SETTING_TOUCHPAD_TWO_FINGER_SCROLL:
+        c->two_finger_scroll = !strcmp(norm, "true");
+        break;
+    case SV1_SETTING_TOUCHPAD_DEVICE:
+        snprintf(c->device, sizeof(c->device), "%s", norm);
+        break;
+    case SV1_SETTING_TOUCHPAD_DEBUG:
+        c->debug = !strcmp(norm, "true");
+        break;
+    default:
+        break;
     }
-    if (!strcasecmp(v, "false") || !strcasecmp(v, "0") || !strcasecmp(v, "no") ||
-        !strcasecmp(v, "off")) {
-        *out = false;
-        return true;
-    }
-    return false;
+    free(norm);
 }
 
 static void config_load(struct config *c, const char *path)
@@ -314,31 +341,14 @@ static void config_load(struct config *c, const char *path)
         char *key = trim(s);
         char *val = trim(eq + 1);
 
-        if (!strcasecmp(key, "Enabled")) {
-            bool b;
-            if (parse_bool(val, &b))
-                c->enabled = b;
-        } else if (!strcasecmp(key, "Sensitivity")) {
-            int v = atoi(val);
-            c->sensitivity = v < 0 ? 0 : (v > 100 ? 100 : v);
-        } else if (!strcasecmp(key, "RingInner")) {
-            int v = atoi(val);
-            c->ring_inner = v < 30 ? 30 : (v > 95 ? 95 : v);
-        } else if (!strcasecmp(key, "Invert")) {
-            bool b;
-            if (parse_bool(val, &b))
-                c->invert = b;
-        } else if (!strcasecmp(key, "TwoFingerScroll")) {
-            bool b;
-            if (parse_bool(val, &b))
-                c->two_finger_scroll = b;
-        } else if (!strcasecmp(key, "Device")) {
-            if (*val)
-                snprintf(c->device, sizeof(c->device), "%s", val);
-        } else if (!strcasecmp(key, "Debug")) {
-            bool b;
-            if (parse_bool(val, &b))
-                c->debug = b;
+        for (int i = 0; i < SV1_SETTING_COUNT; i++) {
+            const struct sv1_setting_def *def = sv1_setting_by_id((enum sv1_setting_id)i);
+            if (def->file != SV1_CONFIG_TOUCHPAD)
+                continue;
+            if (!strcasecmp(key, def->key)) {
+                config_apply(c, def, val);
+                break;
+            }
         }
     }
     fclose(f);
@@ -346,16 +356,15 @@ static void config_load(struct config *c, const char *path)
 
 static void config_path_init(void)
 {
-    const char *xdg = getenv("XDG_CONFIG_HOME");
-    const char *home = getenv("HOME");
-    if (xdg && *xdg)
-        snprintf(g.config_path, sizeof(g.config_path), "%s/sv1touchpadrc", xdg);
-    else if (home && *home)
-        snprintf(g.config_path, sizeof(g.config_path), "%s/.config/sv1touchpadrc", home);
+    char *path = sv1_config_path(SV1_CONFIG_TOUCHPAD);
+    if (path)
+        snprintf(g.config_path, sizeof(g.config_path), "%s", path);
     else
         snprintf(g.config_path, sizeof(g.config_path), "/tmp/sv1touchpadrc");
+    free(path);
 
     const char *rt = getenv("XDG_RUNTIME_DIR");
+    const char *home = getenv("HOME");
     if (rt && *rt)
         snprintf(g.status_path, sizeof(g.status_path), "%s/sv1-touchpad", rt);
     else if (home && *home)
@@ -1465,6 +1474,7 @@ static const char *usage =
     "  --probe [PATH]    dump capabilities of a device and exit\n"
     "  --selftest        run the ring detection tests and exit\n"
     "  --test-filter     run the event filter tests and exit\n"
+    "  --dump-config     print the effective configuration and exit\n"
     "  --help            show this help\n";
 
 int main(int argc, char **argv)
@@ -1475,6 +1485,7 @@ int main(int argc, char **argv)
     const char *config_override = NULL;
     const char *device_override = NULL;
     bool force_debug = false;
+    bool dump_config = false;
 
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) {
@@ -1487,6 +1498,8 @@ int main(int argc, char **argv)
             return selftest();
         } else if (!strcmp(argv[i], "--test-filter")) {
             return test_filter();
+        } else if (!strcmp(argv[i], "--dump-config")) {
+            dump_config = true;
         } else if (!strcmp(argv[i], "--probe")) {
             const char *path = (i + 1 < argc && argv[i + 1][0] != '-') ? argv[++i]
                                                                      : "/dev/input/event0";
@@ -1512,6 +1525,14 @@ int main(int argc, char **argv)
         snprintf(g.cfg.device, sizeof(g.cfg.device), "%s", device_override);
     if (force_debug)
         g.cfg.debug = true;
+
+    if (dump_config) {
+        printf("config=%s\nenabled=%d\nsensitivity=%d\nring_inner=%d\ninvert=%d\n"
+               "two_finger_scroll=%d\ndevice=%s\ndebug=%d\n",
+               g.config_path, g.cfg.enabled, g.cfg.sensitivity, g.cfg.ring_inner,
+               g.cfg.invert, g.cfg.two_finger_scroll, g.cfg.device, g.cfg.debug);
+        return 0;
+    }
 
     struct stat st;
     if (stat(g.config_path, &st) == 0) {

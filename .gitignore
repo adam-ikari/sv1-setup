@@ -9,3 +9,6 @@ authface/target/
 authface/bin/
 authface/models/w600k_mbf.onnx
 .cache/
+config/test-settings
+config/sv1-settings-tool
+build-gnome/

@@ -11,6 +11,8 @@
 
 #include <KQuickConfigModule>
 
+#include <QVariantMap>
+
 class Sv1TouchpadKcm : public KQuickConfigModule
 {
     Q_OBJECT
@@ -22,6 +24,10 @@ class Sv1TouchpadKcm : public KQuickConfigModule
     Q_PROPERTY(int dragSpeed READ dragSpeed WRITE setDragSpeed NOTIFY settingsChanged)
     Q_PROPERTY(double dragSpeedMultiplier READ dragSpeedMultiplier NOTIFY settingsChanged)
     Q_PROPERTY(double degreesPerNotch READ degreesPerNotch NOTIFY settingsChanged)
+    Q_PROPERTY(QVariantMap settings READ settings CONSTANT)
+    Q_PROPERTY(QString dragSpeedHint READ dragSpeedHint NOTIFY settingsChanged)
+    Q_PROPERTY(QString sensitivityHint READ sensitivityHint NOTIFY settingsChanged)
+    Q_PROPERTY(QString ringInnerHint READ ringInnerHint NOTIFY settingsChanged)
 
 public:
     Sv1TouchpadKcm(QObject *parent, const KPluginMetaData &metaData);
@@ -37,6 +43,10 @@ public:
     int dragSpeed() const;
     double dragSpeedMultiplier() const;
     double degreesPerNotch() const;
+    QVariantMap settings() const;
+    QString dragSpeedHint() const;
+    QString sensitivityHint() const;
+    QString ringInnerHint() const;
 
     void setEnabled(bool value);
     void setSensitivity(int value);

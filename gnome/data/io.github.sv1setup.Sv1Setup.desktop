@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=SV1 设置
+Comment=触摸板环形滚动、键盘映射、音效与人脸解锁
+Exec=sv1-setup-gtk
+Icon=io.github.sv1setup.Sv1Setup
+Terminal=false
+Type=Application
+Categories=Settings;HardwareSettings;
+Keywords=SV1;touchpad;keyboard;audio;face;

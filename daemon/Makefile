@@ -12,8 +12,8 @@ LDLIBS  += -lm
 
 all: sv1-touchpad
 
-sv1-touchpad: sv1-touchpad.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $< $(LDFLAGS) $(LDLIBS)
+sv1-touchpad: sv1-touchpad.c ../config/sv1-settings.c ../config/sv1-settings.h
+	$(CC) $(CPPFLAGS) -I../config $(CFLAGS) -o $@ sv1-touchpad.c ../config/sv1-settings.c $(LDFLAGS) $(LDLIBS)
 
 # no hardware, no root needed
 check: sv1-touchpad

@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+#
+# Runs every check.  Exit 77 from a script means "skipped on this host", which
+# is not a failure.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+pass=0
+skip=0
+fail=0
+
+run() {
+    local name="$1"
+    shift
+    echo "== $name =="
+    "$@"
+    local rc=$?
+    case "$rc" in
+    0) pass=$((pass + 1)) ;;
+    77) skip=$((skip + 1)); echo "SKIP: $name" ;;
+    *) fail=$((fail + 1)); echo "FAIL: $name" ;;
+    esac
+}
+
+run "touchpad daemon" make -C "$ROOT/daemon" check
+run "shared settings" make -C "$ROOT/config" check
+run "DRY" "$ROOT/tests/check-dry.sh"
+run "GNOME smoke" "$ROOT/tests/smoke-gnome.sh"
+run "KDE smoke" "$ROOT/tests/smoke-kde.sh"
+
+echo
+echo "passed=$pass skipped=$skip failed=$fail"
+[ "$fail" -eq 0 ]

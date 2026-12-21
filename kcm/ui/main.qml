@@ -1,5 +1,8 @@
 /*
  * SPDX-License-Identifier: MIT
+ *
+ * Labels, ranges and hints come from the shared settings table
+ * (config/sv1-settings.c) through the KCM's "settings" property.
  */
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -14,95 +17,95 @@ KCMUtils.SimpleKCM {
         Layout.fillWidth: true
 
         QQC2.Switch {
-            Kirigami.FormData.label: "环形滚动："
+            Kirigami.FormData.label: kcm.settings["touchpad.enabled"].label + "："
             text: checked ? "已启用" : "已禁用"
             checked: kcm.enabled
             onToggled: kcm.enabled = checked
         }
 
         QQC2.Switch {
-            Kirigami.FormData.label: "双指拖动窗口："
+            Kirigami.FormData.label: kcm.settings["touchpad.two-finger-drag"].label + "："
             text: checked ? "已启用" : "已禁用"
             checked: kcm.twoFingerDrag
             onToggled: kcm.twoFingerDrag = checked
         }
 
         RowLayout {
-            Kirigami.FormData.label: "拖动速度："
+            Kirigami.FormData.label: kcm.settings["touchpad.drag-speed"].label + "："
             visible: kcm.twoFingerDrag
 
             QQC2.Slider {
-                from: 0
-                to: 100
-                stepSize: 5
+                from: kcm.settings["touchpad.drag-speed"].min
+                to: kcm.settings["touchpad.drag-speed"].max
+                stepSize: kcm.settings["touchpad.drag-speed"].step
                 value: kcm.dragSpeed
                 onMoved: kcm.dragSpeed = Math.round(value)
                 Layout.fillWidth: true
             }
             QQC2.SpinBox {
-                from: 0
-                to: 100
-                stepSize: 5
+                from: kcm.settings["touchpad.drag-speed"].min
+                to: kcm.settings["touchpad.drag-speed"].max
+                stepSize: kcm.settings["touchpad.drag-speed"].step
                 value: kcm.dragSpeed
                 onValueModified: kcm.dragSpeed = value
             }
         }
 
         QQC2.Label {
-            text: "当前 " + kcm.dragSpeedMultiplier.toFixed(2) + "×（50 为原速）"
+            text: kcm.dragSpeedHint
             visible: kcm.twoFingerDrag
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }
 
         RowLayout {
-            Kirigami.FormData.label: "灵敏度："
+            Kirigami.FormData.label: kcm.settings["touchpad.sensitivity"].label + "："
 
             QQC2.Slider {
-                from: 0
-                to: 100
-                stepSize: 5
+                from: kcm.settings["touchpad.sensitivity"].min
+                to: kcm.settings["touchpad.sensitivity"].max
+                stepSize: kcm.settings["touchpad.sensitivity"].step
                 value: kcm.sensitivity
                 onMoved: kcm.sensitivity = Math.round(value)
                 Layout.fillWidth: true
             }
             QQC2.SpinBox {
-                from: 0
-                to: 100
-                stepSize: 5
+                from: kcm.settings["touchpad.sensitivity"].min
+                to: kcm.settings["touchpad.sensitivity"].max
+                stepSize: kcm.settings["touchpad.sensitivity"].step
                 value: kcm.sensitivity
                 onValueModified: kcm.sensitivity = value
             }
         }
 
         QQC2.Label {
-            text: "约 " + kcm.degreesPerNotch.toFixed(1) + "° 转动 = 1 格滚轮（数值越大越灵敏）"
+            text: kcm.sensitivityHint
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }
 
         RowLayout {
-            Kirigami.FormData.label: "环形起始半径："
+            Kirigami.FormData.label: kcm.settings["touchpad.ring-inner"].label + "："
 
             QQC2.Slider {
-                from: 30
-                to: 95
-                stepSize: 5
+                from: kcm.settings["touchpad.ring-inner"].min
+                to: kcm.settings["touchpad.ring-inner"].max
+                stepSize: kcm.settings["touchpad.ring-inner"].step
                 value: kcm.ringInner
                 onMoved: kcm.ringInner = Math.round(value)
                 Layout.fillWidth: true
             }
             QQC2.SpinBox {
-                from: 30
-                to: 95
-                stepSize: 5
+                from: kcm.settings["touchpad.ring-inner"].min
+                to: kcm.settings["touchpad.ring-inner"].max
+                stepSize: kcm.settings["touchpad.ring-inner"].step
                 value: kcm.ringInner
                 onValueModified: kcm.ringInner = value
             }
         }
 
         QQC2.Label {
-            text: "半径小于 " + kcm.ringInner + "% 时不触发滚动"
+            text: kcm.ringInnerHint
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }
