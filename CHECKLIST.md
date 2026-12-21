@@ -100,6 +100,8 @@ journalctl -u jp106-remap -b --no-pager | tail -20
 - [ ] HDMI 输出时同样不生效。
 - [ ] 关闭开关后效果链停用，耳机与扬声器都不受影响。
 
+真机细节（SELinux、耳机/HDMI 的实际 route 名）见 [`audio/HARDWARE-CHECKLIST.md`](audio/HARDWARE-CHECKLIST.md)。
+
 ## 7. 三档电源与风扇
 
 ### 平衡档
