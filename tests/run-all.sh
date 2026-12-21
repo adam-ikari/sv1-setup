@@ -27,6 +27,7 @@ run "touchpad daemon" make -C "$ROOT/daemon" check
 run "shared settings" make -C "$ROOT/config" check
 run "DRY" "$ROOT/tests/check-dry.sh"
 run "systemd units" "$ROOT/tests/check-systemd-units.sh"
+run "RPM dry run" "$ROOT/tests/check-rpm-dry-run.sh"
 run "GNOME smoke" "$ROOT/tests/smoke-gnome.sh"
 run "GNOME install" "$ROOT/tests/check-gnome-install.sh"
 run "KDE smoke" "$ROOT/tests/smoke-kde.sh"
