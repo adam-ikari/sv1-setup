@@ -547,6 +547,10 @@ static void run_self_test(Sv1Window *w)
     const char *status = adw_action_row_get_subtitle(ADW_ACTION_ROW(w->status_row));
     check(status && strstr(status, "sv1-touchpad:"), "status line is refreshed");
 
+    const char *const *accels =
+        gtk_application_get_accels_for_action(GTK_APPLICATION(w->app), "app.undo");
+    check(accels && accels[0] && !g_strcmp0(accels[0], "<Control>z"), "undo is bound to Ctrl+Z");
+
     g_print("self test: %s\n", self_test_failures ? "FAILED" : "ok");
     g_free(path);
     g_application_quit(G_APPLICATION(w->app));
@@ -571,6 +575,8 @@ static void activate(GtkApplication *app, gpointer data)
     gtk_window_set_default_size(w->window, 640, 760);
 
     GtkWidget *header = adw_header_bar_new();
+    gtk_application_set_accels_for_action(GTK_APPLICATION(app), "app.undo",
+                                          (const char *[]){"<Control>z", NULL});
     GtkWidget *defaults = gtk_button_new_with_label("恢复默认");
     w->defaults_button = defaults;
     gtk_widget_set_tooltip_text(defaults, "所有页面恢复默认值，可撤销");

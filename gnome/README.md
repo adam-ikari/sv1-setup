@@ -21,6 +21,8 @@ meson compile -C build-gnome
 应用网格和 `gio launch` 都走它。`tests/smoke-gnome.sh` 会把整个应用装进临时 prefix,
 再通过这个 desktop 文件真正启动一次。
 
+快捷键：`Ctrl+Z` 撤销最近一次修改（与 toast 上的「撤销」是同一个 action）。
+
 ## 测试
 
 ```bash
