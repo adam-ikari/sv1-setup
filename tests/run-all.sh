@@ -29,6 +29,7 @@ run "DRY" "$ROOT/tests/check-dry.sh"
 run "systemd units" "$ROOT/tests/check-systemd-units.sh"
 run "RPM dry run" "$ROOT/tests/check-rpm-dry-run.sh"
 run "GNOME smoke" "$ROOT/tests/smoke-gnome.sh"
+run "container GNOME build" "$ROOT/tests/smoke-container-gnome.sh"
 run "GNOME install" "$ROOT/tests/check-gnome-install.sh"
 run "KDE smoke" "$ROOT/tests/smoke-kde.sh"
 

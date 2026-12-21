@@ -14,8 +14,12 @@
 
 #include "sv1-settings.h"
 
-#ifndef G_APPLICATION_DEFAULT_FLAGS
-#define G_APPLICATION_DEFAULT_FLAGS G_APPLICATION_FLAGS_NONE
+/* G_APPLICATION_DEFAULT_FLAGS only exists as an enum value since GLib 2.74,
+ * so it cannot be probed with #ifdef. */
+#if GLIB_CHECK_VERSION(2, 74, 0)
+#define SV1_APPLICATION_FLAGS G_APPLICATION_DEFAULT_FLAGS
+#else
+#define SV1_APPLICATION_FLAGS G_APPLICATION_FLAGS_NONE
 #endif
 
 typedef struct {
@@ -594,7 +598,7 @@ int main(int argc, char **argv)
     Sv1Window *w = g_new0(Sv1Window, 1);
     w->undo = g_ptr_array_new();
     w->app = ADW_APPLICATION(adw_application_new("io.github.sv1setup.Sv1Setup",
-                                                G_APPLICATION_DEFAULT_FLAGS));
+                                                SV1_APPLICATION_FLAGS));
 
     const GOptionEntry options[] = {
         {"smoke-test", 0, 0, G_OPTION_ARG_NONE, &smoke_test,
