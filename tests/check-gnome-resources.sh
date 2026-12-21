@@ -23,6 +23,14 @@ if grep -qE 'href=|@font-face|url\(' "$icon"; then
     exit 1
 fi
 
+# The application itself is single language (Chinese).  A translated desktop
+# entry would advertise a translation that does not exist, so no locale
+# suffixes here until the app gets i18n.
+if grep -qE '^(Name|Comment|GenericName|Keywords)\[' "$data/io.github.sv1setup.Sv1Setup.desktop"; then
+    echo "FAIL: desktop entry has locale suffixes but the app has no i18n"
+    exit 1
+fi
+
 # Render with a stock theme that is not the default, so a hidden dependency
 # on a shipped theme would show up.
 if pkg-config --exists gtk4 libadwaita-1 && command -v Xvfb >/dev/null \
