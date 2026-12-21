@@ -40,6 +40,7 @@ sv1-audio-apply.service ──► sv1-audio-route --apply
 - [`PLAN-driver-vs-easyeffects.md`](PLAN-driver-vs-easyeffects.md)：为什么用驱动层替代 EasyEffects。
 - [`APPROVAL-REQUEST.md`](APPROVAL-REQUEST.md)：批准范围（已批准）。
 - [`SIZE-COMPARISON.md`](SIZE-COMPARISON.md)：体积对比。
+- [`EXIT-CODES.md`](EXIT-CODES.md)：helper 的退出码、状态行与触发链。
 - [`HARDWARE-CHECKLIST.md`](HARDWARE-CHECKLIST.md)：真机上要确认什么、失败时收集什么。
 
 软件侧测试：`tests/smoke-audio.sh`，全量：`tests/run-all.sh`。
