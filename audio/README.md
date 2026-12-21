@@ -35,6 +35,19 @@ sv1-audio-apply.service ──► sv1-audio-route --apply
 | `../runtime/audio-route/` | `sv1-audio-route`（Rust）：路由判定、metadata 写入、状态文件 |
 | `../config/sv1-settings.c` | 键名/默认值/校验/文案的唯一来源（`audio.enabled`） |
 
+## 交付状态（release 33）
+
+| 项 | 状态 |
+|---|---|
+| EasyEffects | 已删除（预设、service、launcher crate、spec 依赖） |
+| 效果链 | `sv1-speaker-eq.conf`，默认禁用，只有内置扬声器才启用 |
+| 路由门控 | `sv1-audio-route`（Rust，8 个单元测试） |
+| 触发 | 开关 path unit + udev notifier path unit，无常驻 daemon |
+| 设置页 | KCM 与 GNOME 页各一个开关 + 状态行 |
+| 软件测试 | `tests/smoke-audio.sh`、KConfig 往返、全量 `tests/run-all.sh` |
+| RPM | `./image/build.sh rpm` 构建主包与 `sv1-setup-gnome` 子包 |
+| 真机验证 | **未做**，见 [`HARDWARE-CHECKLIST.md`](HARDWARE-CHECKLIST.md) |
+
 ## 文档
 
 - [`PLAN-driver-vs-easyeffects.md`](PLAN-driver-vs-easyeffects.md)：为什么用驱动层替代 EasyEffects。
