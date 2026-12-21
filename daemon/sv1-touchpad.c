@@ -1558,6 +1558,27 @@ static int test_config_watch(void)
         failures++;
     }
 
+    /* the daemon side: an event must reach the applied config, not just
+     * the reload flag */
+    config_defaults(&g.cfg);
+    write_text_file(g.config_path, "[General]\nEnabled=false\nSensitivity=11\nRingInner=80\n");
+    maybe_reload_config();
+    if (g.cfg.enabled || g.cfg.sensitivity != 11 || g.cfg.ring_inner != 80) {
+        printf("config watch: direct write not applied (enabled=%d sensitivity=%d ring=%d)\n",
+               g.cfg.enabled, g.cfg.sensitivity, g.cfg.ring_inner);
+        failures++;
+    }
+
+    snprintf(path, sizeof(path), "%s/sv1touchpadrc.tmp", dir);
+    write_text_file(path, "[General]\nSensitivity=91\n");
+    rename(path, g.config_path);
+    maybe_reload_config();
+    if (g.cfg.sensitivity != 91) {
+        printf("config watch: atomic rename not applied (sensitivity=%d)\n",
+               g.cfg.sensitivity);
+        failures++;
+    }
+
     close(g.config_ifd);
     g.config_ifd = -1;
     unlink(g.config_path);
