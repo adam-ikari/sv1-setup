@@ -127,7 +127,7 @@ panafanpwr status
 systemctl status sv1-acpi-call.service panafanpwrd-ppd.service
 ./daemon/sv1-touchpad --help          # 旧调试工具（不随包安装，已不参与运行）
 make -C daemon check                    # 纯软件自测
-./tests/run-all.sh                     # 共享设置库 + GNOME/KDE 冒烟 + DRY
+./tests/run-all.sh                     # 共享设置库 + GNOME/KDE 冒烟 + DRY（说明见 tests/README.md）
 ```
 
 ## 回滚
