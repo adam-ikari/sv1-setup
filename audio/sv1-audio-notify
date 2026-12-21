@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+#
+# Wake every logged in user's SV1 audio gate after a sound device change
+# (headphone jack, HDMI hotplug).  udev runs this as root; the user path unit
+# then runs sv1-audio-route, which makes the actual decision.
+set -eu
+
+run_root="${SV1_RUN_ROOT:-/run}"
+
+for dir in "$run_root"/user/[0-9]*; do
+    [ -d "$dir" ] || continue
+    state="$dir/sv1-audio"
+    mkdir -p "$state"
+    chown --reference="$dir" "$state" 2>/dev/null || true
+    : > "$state/route-changed"
+    chown --reference="$dir" "$state/route-changed" 2>/dev/null || true
+done

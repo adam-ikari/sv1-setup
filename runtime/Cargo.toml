@@ -6,7 +6,7 @@ members = [
     "keyboard-layout",
     "power-state",
     "sync-kde-to-logind",
-    "easyeffects-launcher",
+    "audio-route",
 ]
 resolver = "2"
 

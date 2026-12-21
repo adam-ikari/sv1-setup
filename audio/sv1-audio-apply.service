@@ -1,0 +1,8 @@
+[Unit]
+Description=Apply the SV1 speaker EQ gate
+After=pipewire.service wireplumber.service
+Wants=pipewire.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sv1-audio-route --apply --quiet

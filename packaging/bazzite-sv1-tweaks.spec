@@ -4,7 +4,7 @@
 
 Name:           bazzite-sv1-tweaks
 Version:        1.0.0
-Release:        32%{?dist}
+Release:        33%{?dist}
 Summary:        Circular touchpad scrolling for the Panasonic Let's Note SV1
 License:        MIT GPL-3.0-or-later
 URL:            https://github.com/adam-ikari/sv1-setup
@@ -33,7 +33,6 @@ BuildRequires:  libadwaita-devel
 BuildRequires:  meson
 
 Requires:       systemd
-Requires:       easyeffects
 Requires:       kf6-kcmutils
 Requires:       kf6-kirigami
 Requires:       kf6-kconfig
@@ -70,6 +69,7 @@ cmake -S kcm -B kcm-build \
     -DCMAKE_INSTALL_PREFIX=%{_prefix} \
     -DKDE_INSTALL_LIBDIR=%{_lib}
 cmake --build kcm-build -j%{_smp_build_ncpus}
+make -C config sv1-settings-tool CFLAGS="%{optflags}"
 meson setup build-gnome \
     --prefix=%{_prefix} \
     --libdir=%{_libdir} \
@@ -127,17 +127,6 @@ install -D -p -m0755 runtime/bin/sync-kde-to-logind %{buildroot}%{_bindir}/sync-
 install -D -p -m0644 systemd/sv1-compat.conf \
     %{buildroot}%{_prefix}/lib/tmpfiles.d/sv1-compat.conf
 
-# SV1 internal speaker enhancement (EasyEffects preset + headless autostart).
-install -D -p -m0644 audio/SV1-Internal-Speakers.json \
-    %{buildroot}%{_datadir}/easyeffects/output/sv1-setup/SV1-Internal-Speakers.json
-install -D -p -m0755 runtime/bin/sv1-easyeffects-launcher \
-    %{buildroot}%{_libexecdir}/sv1-easyeffects-launcher
-install -D -p -m0644 audio/sv1-easyeffects.service \
-    %{buildroot}%{sv1_userunitdir}/sv1-easyeffects.service
-install -d %{buildroot}%{sv1_userunitdir}/default.target.wants
-ln -s ../sv1-easyeffects.service \
-    %{buildroot}%{sv1_userunitdir}/default.target.wants/sv1-easyeffects.service
-
 for u in wheelpad.service sv1-config-sync.service sv1-config-sync.path; do
     install -D -p -m0644 wheelpad/$u %{buildroot}%{sv1_userunitdir}/$u
 done
@@ -145,6 +134,22 @@ install -d %{buildroot}%{sv1_userunitdir}/graphical-session.target.wants
 ln -s ../wheelpad.service %{buildroot}%{sv1_userunitdir}/graphical-session.target.wants/wheelpad.service
 install -d %{buildroot}%{sv1_userunitdir}/default.target.wants
 ln -s ../sv1-config-sync.path %{buildroot}%{sv1_userunitdir}/default.target.wants/sv1-config-sync.path
+
+# Speaker-only audio enhancement: WirePlumber smart filter + route gate.
+install -D -p -m0755 runtime/bin/sv1-audio-route %{buildroot}%{_bindir}/sv1-audio-route
+install -D -p -m0755 config/sv1-settings-tool %{buildroot}%{_libexecdir}/sv1-settings
+install -D -p -m0755 audio/sv1-audio-notify %{buildroot}%{_libexecdir}/sv1-audio-notify
+install -D -p -m0644 audio/sv1-speaker-eq.conf \
+    %{buildroot}%{_datadir}/wireplumber/wireplumber.conf.d/51-sv1-speaker-eq.conf
+install -D -p -m0644 audio/90-sv1-audio.rules %{buildroot}%{sv1_udevrulesdir}/90-sv1-audio.rules
+install -D -p -m0644 audio/sv1-audio-apply.service %{buildroot}%{sv1_userunitdir}/sv1-audio-apply.service
+install -D -p -m0644 audio/sv1-audio.path %{buildroot}%{sv1_userunitdir}/sv1-audio.path
+install -D -p -m0644 audio/sv1-audio-route.path %{buildroot}%{sv1_userunitdir}/sv1-audio-route.path
+ln -s ../sv1-audio.path %{buildroot}%{sv1_userunitdir}/default.target.wants/sv1-audio.path
+ln -s ../sv1-audio-route.path \
+    %{buildroot}%{sv1_userunitdir}/default.target.wants/sv1-audio-route.path
+ln -s ../sv1-audio-apply.service \
+    %{buildroot}%{sv1_userunitdir}/default.target.wants/sv1-audio-apply.service
 
 # CPU/fan power management: always rebuild the module at boot from vendored
 # source, so no kernel-specific binary artifact is needed at build time.
@@ -204,10 +209,6 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{_bindir}/bazzite-power-state
 %{_bindir}/sync-kde-to-logind
 %{_prefix}/lib/tmpfiles.d/sv1-compat.conf
-%{_datadir}/easyeffects/output/sv1-setup/SV1-Internal-Speakers.json
-%{_libexecdir}/sv1-easyeffects-launcher
-%{sv1_userunitdir}/sv1-easyeffects.service
-%{sv1_userunitdir}/default.target.wants/sv1-easyeffects.service
 %{_libexecdir}/sv1-wheelpad-go
 %config(noreplace) %{_sysconfdir}/wheelpad/config.toml
 %{_bindir}/face-auth
@@ -224,6 +225,17 @@ ln -s ../panafanpwrd-resume.service %{buildroot}%{sv1_unitdir}/sleep.target.want
 %{sv1_userunitdir}/sv1-config-sync.path
 %{sv1_userunitdir}/graphical-session.target.wants/wheelpad.service
 %{sv1_userunitdir}/default.target.wants/sv1-config-sync.path
+%{_bindir}/sv1-audio-route
+%{_libexecdir}/sv1-settings
+%{_libexecdir}/sv1-audio-notify
+%{_datadir}/wireplumber/wireplumber.conf.d/51-sv1-speaker-eq.conf
+%{sv1_udevrulesdir}/90-sv1-audio.rules
+%{sv1_userunitdir}/sv1-audio-apply.service
+%{sv1_userunitdir}/sv1-audio.path
+%{sv1_userunitdir}/sv1-audio-route.path
+%{sv1_userunitdir}/default.target.wants/sv1-audio.path
+%{sv1_userunitdir}/default.target.wants/sv1-audio-route.path
+%{sv1_userunitdir}/default.target.wants/sv1-audio-apply.service
 %{sv1_udevrulesdir}/70-sv1-touchpad.rules
 %{_libdir}/qt6/plugins/plasma/kcms/systemsettings/kcm_sv1touchpad.so
 %{_datadir}/applications/kcm_sv1touchpad.desktop
@@ -296,6 +308,10 @@ done
 exit 0
 
 %changelog
+* Mon Dec 21 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-33
+- Replace EasyEffects with a speaker-only WirePlumber smart filter and a
+  route gate; add the one-switch audio settings page
+
 * Mon Dec 21 2026 sv1-setup <sv1-setup@localhost> - 1.0.0-32
 - Ship the GNOME settings page as the sv1-setup-gnome subpackage
 

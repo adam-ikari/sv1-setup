@@ -161,8 +161,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "sv1-easyeffects-launcher"
+name = "sv1-audio-route"
 version = "1.0.0"
+dependencies = [
+ "serde_json",
+]
 
 [[package]]
 name = "sv1-fan-curve"

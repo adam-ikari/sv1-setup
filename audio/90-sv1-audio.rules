@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT
+#
+# A sound card "change" event is emitted when a jack (headphones, HDMI) is
+# plugged or unplugged.  Wake the user route gate instead of polling.
+ACTION=="change", SUBSYSTEM=="sound", RUN+="/usr/libexec/sv1-audio-notify"

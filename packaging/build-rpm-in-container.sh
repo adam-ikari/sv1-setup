@@ -70,7 +70,7 @@ else
     (cd "/tmp/$NAME-$VERSION/runtime" && \
         CARGO_TARGET_DIR=/tmp/sv1-rust-target cargo build --release --locked)
     for bin in sv1-fan-curve sv1-sync-config jp106-remap sv1-keyboard-layout \
-               bazzite-power-state sync-kde-to-logind sv1-easyeffects-launcher; do
+               bazzite-power-state sync-kde-to-logind sv1-audio-route; do
         install -m0755 "/tmp/sv1-rust-target/release/$bin" \
             "/tmp/$NAME-$VERSION/runtime/bin/$bin"
     done

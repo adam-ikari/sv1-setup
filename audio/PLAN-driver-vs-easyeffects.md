@@ -1,6 +1,6 @@
 # 音频方案: 驱动层 vs EasyEffects(一页比较)
 
-日期 2026-12-21。状态: **提案, 未实施**, 等 quadra 选择方案一或方案二后再改代码。
+日期 2026-12-21。状态: **方案一已批准**(quadra), 按最小效果图实施; 路由门控不过则整条删掉 EasyEffects。
 相关: `DESKTOP-REVIEW-GNOME.md` §2.4(电源范围收窄)、`config/sv1-settings.c`(共享设置表)。
 
 ## 结论
@@ -48,9 +48,10 @@
    开关值由 `config/sv1-settings-tool get audio.enabled` 传入,helper 里不出现键名。
    写 `filter.smart.disabled` 用 `pw-metadata -n filters`,并写
    `$XDG_RUNTIME_DIR/sv1-audio/status` 供 UI 显示。
-3. **触发**: `sv1-audio.path` 监视 `~/.config/sv1touchpadrc`(开关变更);
-   路由变更用一个极小的 WirePlumber Lua policy 调 helper(若无用,退回 jack udev 事件)。
-   不新增常驻 daemon。
+3. **触发**: `sv1-audio.path` 监视 `~/.config/sv1audiorc`(开关变更);
+   路由变更走 udev sound change → `sv1-audio-notify` 给每个登录用户放一个触发文件 →
+   `sv1-audio-route.path` 跑同一个 helper。不新增常驻 daemon。
+   (WirePlumber 的 Lua 沙箱不允许 `os.execute`, 所以不用 Lua 调 helper。)
 4. **一个开关**: `audio.enabled` 已在 `config/sv1-settings.c`;KCM audio 页与 GTK
    audio 组各只留这个开关 + 一行状态。删掉 `audio/SV1-Internal-Speakers.json`、
    `audio/sv1-easyeffects.service`、`runtime/easyeffects-launcher`、
@@ -72,7 +73,7 @@
 
 - **DRY**: `audio.enabled` 的键名、默认值、校验和文案在 `config/sv1-settings.c`;
   filter 预设路径与路由词表也放这一层;KCM、GTK、`sv1-audio-route` 都从它取值,
-  helper 只收参数。
+  helper 通过 `sv1-settings` 读开关, 不重复键名。
 - **尼尔森**: 唯一开关常显当前状态;状态行常显
   「生效于内置扬声器 / 未生效: 当前输出是耳机 / 已关闭 / 服务未运行」;
   切换即时生效且可再切回,无隐藏 Apply;不显示用不到的项。

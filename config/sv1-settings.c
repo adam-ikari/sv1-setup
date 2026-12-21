@@ -130,9 +130,8 @@ const struct sv1_setting_def sv1_settings[SV1_SETTING_COUNT] = {
          .type = SV1_SETTING_BOOL,
          .def = "true",
          .label = "内置扬声器音效增强",
-         .hint = "采用 SV1-Internal-Speakers 预设：25 Hz 高通、响度补偿、温和 EQ（低频 +2 dB、3 kHz +2.5 dB）、"
-                 "压缩与 -1 dB 限制器。\n\n"
-                 "预设在系统层安装，首次启动会复制到用户配置；可以在 EasyEffects 中继续微调。"},
+         .hint = "25 Hz 高通、低频 +2 dB、300 Hz -1.5 dB、3 kHz +2.5 dB 与 -1 dB 安全削波。\n\n"
+                 "只作用于内置扬声器；耳机、HDMI、蓝牙与 USB 输出不经过这条效果链。"},
 };
 
 const struct sv1_setting_def *sv1_setting_by_id(enum sv1_setting_id id)

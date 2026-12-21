@@ -94,12 +94,11 @@ journalctl -u jp106-remap -b --no-pager | tail -20
 
 ## 6. 内置扬声器音效
 
-- [ ] 系统设置 → 声音 →「SV1 音效增强」存在。
-- [ ] 开关能启用/禁用 `sv1-easyeffects.service`。
-- [ ] 点击按钮能打开 EasyEffects。
-- [ ] EasyEffects 输出预设中有 `SV1-Internal-Speakers`。
-- [ ] 播放音频时 EasyEffects 显示处理生效，无明显破音。
-- [ ] 音效开关关闭后，EasyEffects 后台服务停止。
+- [ ] KDE 声音设置或 GNOME「SV1 设置」里有「内置扬声器音效增强」开关。
+- [ ] 开关打开、输出为内置扬声器时，状态行显示「生效: 内置扬声器」。
+- [ ] 插上耳机后状态行变为「未生效」，耳机声音不带 EQ。
+- [ ] HDMI 输出时同样不生效。
+- [ ] 关闭开关后效果链停用，耳机与扬声器都不受影响。
 
 ## 7. 三档电源与风扇
 

@@ -16,9 +16,10 @@ KCMUtils.SimpleKCM {
             onToggled: kcm.soundEnhancement = checked
         }
 
-        QQC2.Button {
-            text: "打开 EasyEffects 详细设置"
-            onClicked: kcm.openEasyEffects()
+        QQC2.Label {
+            text: kcm.status
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
         }
 
         QQC2.Label {

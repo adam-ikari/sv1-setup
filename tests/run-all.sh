@@ -28,6 +28,7 @@ run "shared settings" make -C "$ROOT/config" check
 run "DRY" "$ROOT/tests/check-dry.sh"
 run "systemd units" "$ROOT/tests/check-systemd-units.sh"
 run "RPM dry run" "$ROOT/tests/check-rpm-dry-run.sh"
+run "audio" "$ROOT/tests/smoke-audio.sh"
 run "GNOME smoke" "$ROOT/tests/smoke-gnome.sh"
 run "container GNOME build" "$ROOT/tests/smoke-container-gnome.sh"
 run "installed RPM launch" "$ROOT/tests/smoke-rpm-install.sh"

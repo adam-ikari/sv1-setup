@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch the SV1 audio route
+
+[Path]
+PathChanged=%t/sv1-audio/route-changed
+Unit=sv1-audio-apply.service
+
+[Install]
+WantedBy=default.target

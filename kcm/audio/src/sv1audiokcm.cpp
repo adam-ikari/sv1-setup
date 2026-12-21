@@ -8,7 +8,8 @@
 #include <KPluginFactory>
 #include <KSharedConfig>
 
-#include <QProcess>
+#include <QFile>
+#include <QStandardPaths>
 
 #include <cstring>
 
@@ -49,11 +50,7 @@ void Sv1AudioKcm::save()
     KConfigGroup group(config.data(), QStringLiteral("General"));
     group.writeEntry(QString::fromUtf8(audioSetting()->key), m_soundEnhancement);
     config->sync();
-
-    const QString action = m_soundEnhancement ? QStringLiteral("enable") : QStringLiteral("disable");
-    QProcess::startDetached(QStringLiteral("systemctl"),
-                            {QStringLiteral("--user"), action, QStringLiteral("--now"),
-                             QStringLiteral("sv1-easyeffects.service")});
+    // sv1-audio.path watches the file and re-applies the filter gate.
     setNeedsSave(false);
 }
 
@@ -74,6 +71,16 @@ QVariantMap Sv1AudioKcm::settings() const
     return sv1SettingsMap();
 }
 
+QString Sv1AudioKcm::status() const
+{
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)
+        + QStringLiteral("/sv1-audio/status");
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return QStringLiteral("尚未应用；修改后由 sv1-audio-apply 自动生效");
+    return QString::fromUtf8(file.readAll()).trimmed();
+}
+
 void Sv1AudioKcm::setSoundEnhancement(bool value)
 {
     if (m_soundEnhancement == value)
@@ -81,11 +88,6 @@ void Sv1AudioKcm::setSoundEnhancement(bool value)
     m_soundEnhancement = value;
     setNeedsSave(true);
     Q_EMIT settingsChanged();
-}
-
-void Sv1AudioKcm::openEasyEffects()
-{
-    QProcess::startDetached(QStringLiteral("easyeffects"), {});
 }
 
 #include "sv1audiokcm.moc"

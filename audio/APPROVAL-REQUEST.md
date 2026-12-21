@@ -1,7 +1,7 @@
 # 音频方案批准请求（quadra）
 
 日期 2026-12-21。结论来自 [`PLAN-driver-vs-easyeffects.md`](PLAN-driver-vs-easyeffects.md)。
-状态：**只等批准，未改代码**。
+状态：**已批准（quadra 2026-12-21）：方案一 + 最小效果图**。
 
 ## 要你决定的两件事
 

@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch the SV1 audio switch
+
+[Path]
+PathChanged=%h/.config/sv1audiorc
+Unit=sv1-audio-apply.service
+
+[Install]
+WantedBy=default.target

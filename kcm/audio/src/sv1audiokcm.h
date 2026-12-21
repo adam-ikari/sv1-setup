@@ -10,6 +10,7 @@ class Sv1AudioKcm : public KQuickConfigModule
     Q_OBJECT
     Q_PROPERTY(bool soundEnhancement READ soundEnhancement WRITE setSoundEnhancement NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap settings READ settings CONSTANT)
+    Q_PROPERTY(QString status READ status NOTIFY settingsChanged)
 
 public:
     Sv1AudioKcm(QObject *parent, const KPluginMetaData &metaData);
@@ -21,8 +22,7 @@ public:
     bool soundEnhancement() const;
     void setSoundEnhancement(bool value);
     QVariantMap settings() const;
-
-    Q_INVOKABLE void openEasyEffects();
+    QString status() const;
 
 Q_SIGNALS:
     void settingsChanged();

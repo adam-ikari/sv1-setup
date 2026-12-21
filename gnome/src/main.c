@@ -32,6 +32,7 @@ typedef struct {
     GtkWindow *window;
     AdwToastOverlay *toast;
     GtkWidget *status_row;
+    GtkWidget *audio_status_row;
     GtkWidget *refresh_button;
     GtkWidget *defaults_button;
 
@@ -107,7 +108,7 @@ static void update_status(Sv1Window *w)
     char *wheel = run_capture((const char *[]){"systemctl", "--user", "is-active",
                                                "wheelpad.service", NULL});
     char *audio = run_capture((const char *[]){"systemctl", "--user", "is-active",
-                                               "sv1-easyeffects.service", NULL});
+                                               "sv1-audio.path", NULL});
     char *text = g_strdup_printf("sv1-touchpad: %s · wheelpad: %s · 音效: %s",
                                 pad ? pad : "未运行", wheel ? wheel : "未知",
                                 audio ? audio : "未知");
@@ -116,6 +117,25 @@ static void update_status(Sv1Window *w)
     g_free(audio);
     g_free(wheel);
     g_free(pad);
+}
+
+static char *audio_status_text(void)
+{
+    const char *runtime = g_getenv("XDG_RUNTIME_DIR");
+    char *path = runtime && *runtime ? g_strdup_printf("%s/sv1-audio/status", runtime)
+                                    : g_strdup("/tmp/sv1-audio/status");
+    char *text = read_text_file(path);
+    g_free(path);
+    return text ? text : g_strdup("尚未应用；修改后由 sv1-audio-apply 自动生效");
+}
+
+static void update_audio_status(Sv1Window *w)
+{
+    if (!w->audio_status_row)
+        return;
+    char *text = audio_status_text();
+    adw_action_row_set_subtitle(ADW_ACTION_ROW(w->audio_status_row), text);
+    g_free(text);
 }
 
 static void undo_clear(Sv1Window *w)
@@ -134,16 +154,6 @@ static void undo_add(Sv1Window *w, enum sv1_setting_id id, const char *value)
     change->id = id;
     change->value = g_strdup(value);
     g_ptr_array_add(w->undo, change);
-}
-
-static void apply_audio(const char *value)
-{
-    if (self_test)
-        return;
-    const char *action = g_strcmp0(value, "true") ? "disable" : "enable";
-    char *command = g_strdup_printf("systemctl --user %s --now sv1-easyeffects.service", action);
-    g_spawn_command_line_async(command, NULL);
-    g_free(command);
 }
 
 static void update_row(Sv1Window *w, enum sv1_setting_id id)
@@ -214,7 +224,7 @@ static void apply_value(Sv1Window *w, enum sv1_setting_id id, const char *value)
         }
         update_row(w, id);
         if (id == SV1_SETTING_AUDIO_ENABLED)
-            apply_audio(normalized);
+            update_audio_status(w);
     }
     g_free(error);
     g_free(normalized);
@@ -272,12 +282,11 @@ static void on_undo(GSimpleAction *action, GVariant *parameter, gpointer data)
     for (guint i = w->undo->len; i > 0; i--) {
         UndoChange *change = g_ptr_array_index(w->undo, i - 1);
         sv1_setting_set(change->id, change->value, NULL, NULL);
-        if (change->id == SV1_SETTING_AUDIO_ENABLED)
-            apply_audio(change->value);
     }
     w->loading = FALSE;
     for (guint i = 0; i < G_N_ELEMENTS(ui_settings); i++)
         reload_control(w, ui_settings[i]);
+    update_audio_status(w);
     undo_clear(w);
     show_toast(w, "已撤销", NULL);
 }
@@ -297,14 +306,13 @@ static void on_defaults(GtkButton *button, gpointer data)
             undo_add(w, ui_settings[i], previous);
             g_free(previous);
             sv1_setting_set(ui_settings[i], s->def, NULL, NULL);
-            if (ui_settings[i] == SV1_SETTING_AUDIO_ENABLED)
-                apply_audio(s->def);
         }
         g_free(current);
     }
     w->loading = FALSE;
     for (guint i = 0; i < G_N_ELEMENTS(ui_settings); i++)
         reload_control(w, ui_settings[i]);
+    update_audio_status(w);
     if (w->undo->len)
         show_toast(w, "已恢复默认值", "app.undo");
     else
@@ -315,13 +323,6 @@ static void on_refresh(GtkButton *button, gpointer data)
 {
     (void)button;
     update_status(data);
-}
-
-static void on_open_easyeffects(GtkButton *button, gpointer data)
-{
-    (void)button;
-    if (!g_spawn_command_line_async("easyeffects", NULL))
-        show_toast(data, "未找到 easyeffects", NULL);
 }
 
 static void on_open_face(GtkButton *button, gpointer data)
@@ -411,13 +412,10 @@ static void build_ui(Sv1Window *w)
     AdwPreferencesGroup *audio =
         ADW_PREFERENCES_GROUP(new_group(page, "内置扬声器", NULL));
     make_switch_row(w, audio, SV1_SETTING_AUDIO_ENABLED);
-    GtkWidget *audio_row = adw_action_row_new();
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(audio_row), "EasyEffects 详细设置");
-    GtkWidget *audio_button = gtk_button_new_with_label("打开");
-    gtk_widget_set_valign(audio_button, GTK_ALIGN_CENTER);
-    adw_action_row_add_suffix(ADW_ACTION_ROW(audio_row), audio_button);
-    adw_preferences_group_add(audio, audio_row);
-    g_signal_connect(audio_button, "clicked", G_CALLBACK(on_open_easyeffects), w);
+    w->audio_status_row = adw_action_row_new();
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(w->audio_status_row), "当前状态");
+    adw_preferences_group_add(audio, w->audio_status_row);
+    update_audio_status(w);
 
     AdwPreferencesGroup *face =
         ADW_PREFERENCES_GROUP(new_group(page, "人脸解锁",

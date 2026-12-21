@@ -14,7 +14,7 @@
 - **自研运行时（Rust）**：风扇曲线、配置同步、键盘映射代理与开关、电源状态与 logind 镜像全部改为 Rust；`Cargo.lock` 固定依赖版本，容器内构建。上游 `wheelpad-go` 与 `panafanpwr` 保持原样。
 - **电源管理**：上游 [panafanpwr](https://sr.ht/~szern/panafanpwr/) v0.4（GPL-3.0-or-later，源码 vendored 在 `power/panafanpwr/`，见 `NOTICE.md`）通过 `acpi_call` 写 EC，按 KDE/tuned-ppd 的电源配置切换 `perf`/`eco` 与风扇曲线。`acpi_call` 每次开机按当前内核从 `power/acpi_call-src/` 重编译，不产生内核版本相关的构建产物。
 
-EasyEffects 与 authFace 也属于 SV1-setup 这一层的交付范围：EasyEffects 由本 RPM 声明为依赖，authFace 的 PAM、模型与用户数据与本层一起验证。
+authFace 也属于 SV1-setup 这一层的交付范围：它的 PAM、模型与用户数据与本层一起验证。内置扬声器音效由 WirePlumber smart filter 提供，不再依赖 EasyEffects。
 
 ## 安装
 
@@ -103,19 +103,15 @@ sv1-fan-calibrate --measure  # 在本机重新测量（安静环境）
 
 ## 内置扬声器音效
 
-**推荐结论（待批准）**：EasyEffects 7.2.5 只能选输出节点，不能区分内置扬声器与耳机/HDMI，所以下一步改用 PipeWire/WirePlumber 的 smart filter + filter-chain，只挂在内置扬声器路径上，并删掉 EasyEffects。比较见 [`audio/PLAN-driver-vs-easyeffects.md`](audio/PLAN-driver-vs-easyeffects.md)，批准请求见 [`audio/APPROVAL-REQUEST.md`](audio/APPROVAL-REQUEST.md)。
+内置扬声器的增强由 WirePlumber smart filter + PipeWire filter-chain 完成，只挂在内置扬声器的输出路径上：
 
-当前实现：EasyEffects 作为分层包安装，SV1 预设 `SV1-Internal-Speakers` 由本包提供：
+- 25 Hz 高通；100 Hz +2 dB、300 Hz -1.5 dB、3 kHz +2.5 dB；-1 dB 安全削波。
+- 耳机、HDMI、蓝牙、USB 输出不经过这条效果链。
+- 设置页（KDE「SV1 音效增强」/ GNOME「SV1 设置」）只有一个开关，状态行显示是否生效。
 
-- 25 Hz 高通、ISO226 响度补偿（-14 LUFS 参考）；
-- EQ：60 Hz +2 dB、250 Hz -1.5 dB、1.2 kHz +1 dB、3 kHz +2.5 dB、8 kHz +1 dB；
-- 温和压缩（2:1，-20 dB）与 -1 dB 限制器。
+开关存在 `~/.config/sv1audiorc` 的 `[General] Enabled`；效果链在 `/usr/share/wireplumber/`，路由门控是 `sv1-audio-route`。配置变化由 `sv1-audio.path`、耳机/HDMI 插拔由 udev 触发，不常驻 daemon。
 
-系统设置 → 声音 →「SV1 音效增强」可开关开机自启并打开 EasyEffects 详细设置。预设位于 `/usr/share/easyeffects/output/sv1-setup/`，首次启动由 `sv1-easyeffects.service` 复制到用户配置。
-
-驱动层替代方案（一页比较，提案未实施）：`audio/PLAN-driver-vs-easyeffects.md`。
-
-如果声音仍偏小，可先调整增益：
+如果声音仍偏小，可先调整系统音量：
 
 ```bash
 wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.75
