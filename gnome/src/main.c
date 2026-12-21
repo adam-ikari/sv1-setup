@@ -28,6 +28,8 @@ typedef struct {
     GtkWindow *window;
     AdwToastOverlay *toast;
     GtkWidget *status_row;
+    GtkWidget *refresh_button;
+    GtkWidget *defaults_button;
 
     GtkWidget *controls[SV1_SETTING_COUNT];
     GtkWidget *rows[SV1_SETTING_COUNT];
@@ -383,6 +385,7 @@ static void build_ui(Sv1Window *w)
     w->status_row = adw_action_row_new();
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(w->status_row), "当前状态");
     GtkWidget *refresh = gtk_button_new_from_icon_name("view-refresh-symbolic");
+    w->refresh_button = refresh;
     gtk_widget_set_valign(refresh, GTK_ALIGN_CENTER);
     gtk_widget_set_tooltip_text(refresh, "刷新状态");
     adw_action_row_add_suffix(ADW_ACTION_ROW(w->status_row), refresh);
@@ -512,8 +515,16 @@ static void run_self_test(Sv1Window *w)
     check(text && strstr(text, "Jp106Keyboard=true"), "keyboard switch writes Jp106Keyboard=true");
     g_free(text);
 
+    /* the audio switch writes the other shared file */
+    gtk_switch_set_active(GTK_SWITCH(w->controls[SV1_SETTING_AUDIO_ENABLED]), FALSE);
+    char *audio_path = sv1_config_path(def(SV1_SETTING_AUDIO_ENABLED)->file);
+    text = read_file(audio_path);
+    check(text && strstr(text, "Enabled=false"), "audio switch writes Enabled=false");
+    g_free(text);
+    g_free(audio_path);
+
     /* defaults rewrites every page value and is undoable */
-    on_defaults(NULL, w);
+    g_signal_emit_by_name(w->defaults_button, "clicked");
     text = read_file(path);
     expected = g_strdup_printf("Sensitivity=%s", sens->def);
     check(text && strstr(text, expected), "defaults writes the schema default");
@@ -529,6 +540,10 @@ static void run_self_test(Sv1Window *w)
     g_free(expected);
     check(text && strstr(text, "Jp106Keyboard=true"), "undo restores the keyboard value");
     g_free(text);
+
+    g_signal_emit_by_name(w->refresh_button, "clicked");
+    const char *status = adw_action_row_get_subtitle(ADW_ACTION_ROW(w->status_row));
+    check(status && strstr(status, "sv1-touchpad:"), "status line is refreshed");
 
     g_print("self test: %s\n", self_test_failures ? "FAILED" : "ok");
     g_free(path);
@@ -555,6 +570,7 @@ static void activate(GtkApplication *app, gpointer data)
 
     GtkWidget *header = adw_header_bar_new();
     GtkWidget *defaults = gtk_button_new_with_label("恢复默认");
+    w->defaults_button = defaults;
     gtk_widget_set_tooltip_text(defaults, "所有页面恢复默认值，可撤销");
     adw_header_bar_pack_end(ADW_HEADER_BAR(header), defaults);
     g_signal_connect(defaults, "clicked", G_CALLBACK(on_defaults), w);
