@@ -44,6 +44,18 @@
 3. `sv1-setup` 保留原名不归档，确认？
 4. 归档仓库 README 顶部写「已被 `bazzite-tuning` 取代 / 不再维护」，可以吗？
 
+## 状态（2026-12-22）
+
+- [x] 盘点 4 个仓库（见上）。
+- [x] 方案审核通过（quadra）。
+- [x] 创建并推送 `adam-ikari/bazzite-tuning`（public）骨架：`bcb7bdc`
+  - 共享设置表 + CLI + 单元测试（`config/`，`make check` 全过；首批设置 `scheduler.enabled`、`scheduler.weight`）。
+  - `better-bazzite` 以 subtree 迁入 `legacy/better-bazzite`，4 个 commit 的完整历史可查。
+  - 历史里的 KDE 设置模块/AppImage 收藏评估为**无价值**：KCM 是已删除的「前台优先级」功能的界面，AppImage 收藏是通用桌面杂项且上游自己已删。不重写，只保留 subtree 历史。
+- [ ] KDE KCM 与 GNOME 页两个前端。
+- [ ] SV1 任务：唤醒源收窄 → 合盖/开盖策略 → 28W TDP（实机）。
+- [ ] 归档旧仓库，README 注明去向。
+
 ## 审完后的执行顺序
 
 1. 建 `bazzite-tuning`，共享设置表骨架 + `scx_lavd`（subtree 迁入），KDE/GNOME 两个前端。
