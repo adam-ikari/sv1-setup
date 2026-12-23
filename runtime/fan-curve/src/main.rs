@@ -54,6 +54,14 @@ struct Point {
     speed: i32,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ProfileSource {
+    /// Ask panafanpwrd, which follows power-profiles-daemon / tuned-ppd.
+    Panafanpwr,
+    /// Follow TLP: its ACPI platform profile, falling back to AC state.
+    Tlp,
+}
+
 #[derive(Clone, Debug)]
 struct Config {
     poll: u64,
@@ -63,6 +71,10 @@ struct Config {
     quiet_speed: i32,
     profile_interval: u64,
     socket: PathBuf,
+    profile_source: ProfileSource,
+    tlp_platform_profile: PathBuf,
+    tlp_power_supply: PathBuf,
+    sync_power_mode: bool,
     min_balanced: i32,
     min_performance: i32,
     points_balanced: Vec<Point>,
@@ -79,6 +91,10 @@ impl Default for Config {
             quiet_speed: 10,
             profile_interval: 3,
             socket: PathBuf::from(DEFAULT_SOCKET),
+            profile_source: ProfileSource::Panafanpwr,
+            tlp_platform_profile: PathBuf::from("/sys/firmware/acpi/platform_profile"),
+            tlp_power_supply: PathBuf::from("/sys/class/power_supply"),
+            sync_power_mode: false,
             min_balanced: 10,
             min_performance: 20,
             points_balanced: Vec::new(),
@@ -115,6 +131,18 @@ impl Config {
                         parse_i64(value, config.profile_interval as i64).max(1) as u64;
                 }
                 "PANAFANPWR_SOCKET" => config.socket = PathBuf::from(value),
+                "PROFILE_SOURCE" => {
+                    config.profile_source = if value == "tlp" {
+                        ProfileSource::Tlp
+                    } else {
+                        ProfileSource::Panafanpwr
+                    };
+                }
+                "TLP_PLATFORM_PROFILE" => config.tlp_platform_profile = PathBuf::from(value),
+                "TLP_POWER_SUPPLY" => config.tlp_power_supply = PathBuf::from(value),
+                "SYNC_POWER_MODE" => {
+                    config.sync_power_mode = parse_i64(value, i64::from(config.sync_power_mode)) != 0;
+                }
                 "MIN_BALANCED" => config.min_balanced = parse_i32(value, config.min_balanced),
                 "MIN_PERFORMANCE" => {
                     config.min_performance = parse_i32(value, config.min_performance);
@@ -315,6 +343,68 @@ fn set_fan_speed(socket: &Path, speed: i32) -> io::Result<()> {
     }
     let response = socket_request(socket, json!({ "command": "fan-speed", "value": speed }))?;
     checked_response(response, "fan-override")?;
+    Ok(())
+}
+
+fn read_trimmed(path: &Path) -> Option<String> {
+    fs::read_to_string(path)
+        .ok()
+        .map(|text| text.trim().to_string())
+}
+
+/// True when a mains/USB supply reports online=1.
+fn on_ac(power_supply: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(power_supply) else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let dir = entry.path();
+        let kind = read_trimmed(&dir.join("type")).unwrap_or_default();
+        if kind != "Mains" && kind != "USB" {
+            continue;
+        }
+        if read_trimmed(&dir.join("online")).as_deref() == Some("1") {
+            return true;
+        }
+    }
+    false
+}
+
+/// Map TLP's outputs to our profile. The platform profile is what TLP
+/// writes from PLATFORM_PROFILE_ON_AC/BAT/SAV; when the firmware has none we
+/// fall back to AC state with TLP's default balanced/low-power choice.
+fn tlp_profile(platform_profile: Option<&str>, ac: bool) -> Profile {
+    match platform_profile {
+        Some("performance") => Profile::Performance,
+        Some("balanced") | Some("balanced-performance") => Profile::Balanced,
+        Some("low-power") | Some("quiet") | Some("cool") => Profile::PowerSaver,
+        _ => {
+            if ac {
+                Profile::Balanced
+            } else {
+                Profile::PowerSaver
+            }
+        }
+    }
+}
+
+fn tlp_active_profile(config: &Config) -> Profile {
+    let platform = read_trimmed(&config.tlp_platform_profile);
+    tlp_profile(platform.as_deref(), on_ac(&config.tlp_power_supply))
+}
+
+/// The EC power mode to ask panafanpwrd for. Balanced keeps the perf mode
+/// (power limits unlocked) like the shipped Bazzite configuration.
+fn power_mode_for(profile: Profile) -> &'static str {
+    match profile {
+        Profile::Performance | Profile::Balanced => "perf",
+        Profile::PowerSaver => "eco",
+    }
+}
+
+fn set_power_mode(socket: &Path, mode: &str) -> io::Result<()> {
+    let response = socket_request(socket, json!({ "command": "power-mode", "name": mode }))?;
+    checked_response(response, "power-mode")?;
     Ok(())
 }
 
@@ -636,6 +726,7 @@ fn main() {
     );
 
     let mut profile = Profile::Balanced;
+    let mut power_mode: Option<&'static str> = None;
     let mut profile_age = u64::MAX;
     let mut last_speed = -1_i32;
     let mut last_temp = -999_i32;
@@ -643,9 +734,23 @@ fn main() {
 
     loop {
         if profile_age >= config.profile_interval {
-            match active_profile(&config.socket) {
-                Ok(value) => profile = value,
-                Err(error) => eprintln!("sv1-fan-curve: power profile: {error}"),
+            match config.profile_source {
+                ProfileSource::Panafanpwr => match active_profile(&config.socket) {
+                    Ok(value) => profile = value,
+                    Err(error) => eprintln!("sv1-fan-curve: power profile: {error}"),
+                },
+                ProfileSource::Tlp => profile = tlp_active_profile(&config),
+            }
+            if config.sync_power_mode {
+                let wanted = power_mode_for(profile);
+                if power_mode != Some(wanted) {
+                    match set_power_mode(&config.socket, wanted) {
+                        Ok(()) => power_mode = Some(wanted),
+                        Err(error) => {
+                            eprintln!("sv1-fan-curve: power mode {wanted}: {error}")
+                        }
+                    }
+                }
             }
             profile_age = 0;
         }
@@ -772,6 +877,70 @@ mod tests {
             ]
         );
         assert_eq!(config.points_performance.len(), 2);
+    }
+
+    #[test]
+    fn tlp_profile_maps_platform_profile_and_ac_state() {
+        assert_eq!(tlp_profile(Some("performance"), false), Profile::Performance);
+        assert_eq!(tlp_profile(Some("balanced"), true), Profile::Balanced);
+        assert_eq!(tlp_profile(Some("low-power"), true), Profile::PowerSaver);
+        assert_eq!(tlp_profile(Some("quiet"), true), Profile::PowerSaver);
+        assert_eq!(tlp_profile(None, true), Profile::Balanced);
+        assert_eq!(tlp_profile(None, false), Profile::PowerSaver);
+        assert_eq!(tlp_profile(Some("unknown"), false), Profile::PowerSaver);
+    }
+
+    #[test]
+    fn tlp_config_keys_are_parsed() {
+        let config = Config::from_text(
+            r#"
+            PROFILE_SOURCE=tlp
+            TLP_PLATFORM_PROFILE=/tmp/platform_profile
+            TLP_POWER_SUPPLY=/tmp/power_supply
+            SYNC_POWER_MODE=1
+            "#,
+        );
+        assert_eq!(config.profile_source, ProfileSource::Tlp);
+        assert_eq!(
+            config.tlp_platform_profile,
+            PathBuf::from("/tmp/platform_profile")
+        );
+        assert_eq!(config.tlp_power_supply, PathBuf::from("/tmp/power_supply"));
+        assert!(config.sync_power_mode);
+
+        let defaults = Config::from_text("");
+        assert_eq!(defaults.profile_source, ProfileSource::Panafanpwr);
+        assert!(!defaults.sync_power_mode);
+    }
+
+    #[test]
+    fn tlp_reads_platform_profile_and_ac_state() {
+        let dir = std::env::temp_dir().join(format!("sv1-fan-curve-tlp-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("power_supply/AC0")).unwrap();
+        fs::write(dir.join("platform_profile"), "performance\n").unwrap();
+        fs::write(dir.join("power_supply/AC0/type"), "Mains\n").unwrap();
+        fs::write(dir.join("power_supply/AC0/online"), "0\n").unwrap();
+        let config = Config {
+            profile_source: ProfileSource::Tlp,
+            tlp_platform_profile: dir.join("platform_profile"),
+            tlp_power_supply: dir.join("power_supply"),
+            ..Config::default()
+        };
+        assert_eq!(tlp_active_profile(&config), Profile::Performance);
+        fs::write(dir.join("platform_profile"), "low-power\n").unwrap();
+        assert_eq!(tlp_active_profile(&config), Profile::PowerSaver);
+        fs::remove_file(dir.join("platform_profile")).unwrap();
+        fs::write(dir.join("power_supply/AC0/online"), "1\n").unwrap();
+        assert_eq!(tlp_active_profile(&config), Profile::Balanced);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn power_mode_follows_profile() {
+        assert_eq!(power_mode_for(Profile::Performance), "perf");
+        assert_eq!(power_mode_for(Profile::Balanced), "perf");
+        assert_eq!(power_mode_for(Profile::PowerSaver), "eco");
     }
 
     #[test]

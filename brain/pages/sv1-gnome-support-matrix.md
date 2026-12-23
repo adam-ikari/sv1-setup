@@ -5,7 +5,7 @@ category: project
 status: active
 tags: [gnome, support-matrix, sv1]
 created: "2026-12-23T11:20:15"
-updated: "2026-12-23T11:24:13"
+updated: "2026-12-23T13:01:28"
 ---
 
 <!-- compiled_truth -->
@@ -37,16 +37,20 @@ updated: "2026-12-23T11:24:13"
 
 ## 3. 电源与散热（含 28W TDP）
 
-- 痛点：电源管理粗糙、边界条件反直觉；28W 需要解锁。
-- 现状：`power/panafanpwr/` v0.4 经 acpi_call 写 EC，同时支持 power-profiles-daemon
-  与 tuned-ppd（GNOME 默认 PPD、KDE 用 tuned-ppd）。28W 解锁就在 EC 电源模式里：
-  `perf` = SEFM/SEPL 0x00（power limits unlocked, DPTF disabled），
-  `eco` = 0x01；`power/panafanpwr/conf/panafanpwrd.conf` 把 balanced 配成
-  `power_mode = perf` + quiet 风扇。`runtime/` 的 bazzite-power-state 在合盖、插拔电源、
-  外接屏变化时重新求值。
-- 缺口：没有 SV1 专用的电源/风扇界面（KCM 与 GNOME 页都没有），只能跟桌面电源档位走；
-  28W 是否真正生效、风扇曲线边界（50°C/95°C、皮肤温度）都需要真机测（CHECKLIST §7）。
-- 本机可做：给 GNOME/KDE 加一个只读状态页（当前档位、power_mode、风扇）。需真机：功耗墙与温度。
+- 痛点：电源管理粗糙、边界条件反直觉；28W 需要解锁。用户决定：风扇管理接入 TLP，
+  电源管理由 TLP 接管。
+- 现状：
+  - `power/panafanpwr/` v0.4 经 acpi_call 写 EC，支持 power-profiles-daemon 与 tuned-ppd。
+    28W 解锁在 EC 电源模式里：`perf` = SEFM/SEPL 0x00（功耗墙解锁、DPTF 关闭），`eco` = 0x01。
+  - TLP 接管已做代码层：`power/tlp/50-sv1.conf`（AC=performance、电池=low-power）、
+    `power/tlp/install-tlp.sh`（装 TLP、mask PPD/tuned、写 drop-in、切来源、可 `--rollback`）。
+  - `runtime/fan-curve` 新增 `PROFILE_SOURCE=tlp`：读 platform_profile（没有就读 AC 状态）
+    选风扇曲线；`SYNC_POWER_MODE=1` 时通过 panafanpwrd socket 同步 EC 电源模式（perf/eco）。
+- 需要接受：mask PPD 后 GNOME/KDE 的电源档位开关会消失。TLP 不管 SV1 的 EC 风扇，
+  风扇仍由 sv1-fan-curve 控制，只是跟随 TLP 的档位。
+- 本机可验证：`cargo test -p sv1-fan-curve`（13 项，含 TLP 映射）、`bash -n install-tlp.sh`。
+- 需真机：platform_profile 是否存在、28W 实测、风扇曲线、回滚后桌面开关恢复。
+  见 `power/tlp/README.md` 的验收清单。
 
 ## 4. CPU 调度（不公平调度）
 
@@ -82,4 +86,10 @@ updated: "2026-12-23T11:24:13"
   kind: decision
   summary: Rewrote compiled_truth to the new best understanding
   source: user pain points 2026-12-23
+  affects: [sv1-gnome-support-matrix]
+
+- time: 2026-12-23T13:01:28
+  kind: decision
+  summary: Rewrote compiled_truth to the new best understanding
+  source: "sv1-worker 2026-12-23: TLP 接管"
   affects: [sv1-gnome-support-matrix]
